@@ -1,0 +1,71 @@
+// UI strings in French and English, picked from the OS language.
+
+const fr = {
+  openFolder: "Ouvrir un dossier",
+  openFile: "Ouvrir un fichier",
+  welcomeTitle: "Universal Markdown",
+  welcomeText: "Ouvrez un dossier pour parcourir ses fichiers Markdown, ou glissez-déposez un dossier ou un fichier ici.",
+  filterPlaceholder: "Filtrer par nom",
+  noMatch: "Aucun fichier ne correspond.",
+  emptyFolder: "Aucun fichier Markdown dans ce dossier.",
+  toggleSidebar: "Masquer / afficher la barre latérale",
+  toc: "Table des matières",
+  tocEmpty: "Aucun titre.",
+  followEnd: "Suivre la fin du fichier",
+  theme: "Thème : système, clair, sombre",
+  settings: "Réglages",
+  frontMatter: "Front matter",
+  remoteImage: "Image distante bloquée : cliquer pour la charger",
+  fileDeleted: "Ce fichier a été supprimé ou déplacé.",
+  readError: "Impossible de lire le fichier.",
+  noFileSelected: "Choisissez un fichier dans la barre latérale.",
+  showAllText: "Afficher tous les fichiers texte",
+  showHidden: "Afficher les dossiers cachés",
+  showFrontMatter: "Afficher le front matter",
+  contentWidth: "Largeur du contenu",
+  fontSize: "Taille du texte",
+  narrow: "Étroite",
+  medium: "Moyenne",
+  wide: "Large",
+  full: "Pleine",
+  dropHere: "Déposez pour ouvrir",
+  linkMissing: "Lien introuvable",
+};
+
+type Strings = typeof fr;
+
+const en: Strings = {
+  openFolder: "Open folder",
+  openFile: "Open file",
+  welcomeTitle: "Universal Markdown",
+  welcomeText: "Open a folder to browse its Markdown files, or drop a folder or file here.",
+  filterPlaceholder: "Filter by name",
+  noMatch: "No matching file.",
+  emptyFolder: "No Markdown file in this folder.",
+  toggleSidebar: "Hide / show sidebar",
+  toc: "Table of contents",
+  tocEmpty: "No headings.",
+  followEnd: "Follow end of file",
+  theme: "Theme: system, light, dark",
+  settings: "Settings",
+  frontMatter: "Front matter",
+  remoteImage: "Remote image blocked: click to load it",
+  fileDeleted: "This file was deleted or moved.",
+  readError: "Unable to read the file.",
+  noFileSelected: "Pick a file in the sidebar.",
+  showAllText: "Show all text files",
+  showHidden: "Show hidden folders",
+  showFrontMatter: "Show front matter",
+  contentWidth: "Content width",
+  fontSize: "Text size",
+  narrow: "Narrow",
+  medium: "Medium",
+  wide: "Wide",
+  full: "Full",
+  dropHere: "Drop to open",
+  linkMissing: "Link not found",
+};
+
+const lang = (navigator.language || "fr").toLowerCase();
+export const t: Strings = lang.startsWith("fr") ? fr : en;
+export const uiLang = lang.startsWith("fr") ? "fr" : "en";
