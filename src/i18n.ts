@@ -51,6 +51,18 @@ const fr = {
   noResults: "Aucun résultat",
   lineNumbers: "Numéros de ligne",
   readOnlyEncoding: "Encodage d'origine : {enc}",
+  readingTheme: "Thème de lecture",
+  themeGithub: "GitHub",
+  themeSepia: "Sépia",
+  themeMinimal: "Minimal",
+  themeEditorial: "Éditorial",
+  textFont: "Police du texte",
+  codeFont: "Police du code",
+  fontDefault: "Par défaut du thème",
+  mathEnabled: "Formules mathématiques ($…$)",
+  copy: "Copier",
+  copied: "Copié",
+  diagramError: "Impossible d'afficher ce diagramme Mermaid :",
 };
 
 type Strings = typeof fr;
@@ -106,6 +118,18 @@ const en: Strings = {
   noResults: "No results",
   lineNumbers: "Line numbers",
   readOnlyEncoding: "Original encoding: {enc}",
+  readingTheme: "Reading theme",
+  themeGithub: "GitHub",
+  themeSepia: "Sepia",
+  themeMinimal: "Minimal",
+  themeEditorial: "Editorial",
+  textFont: "Text font",
+  codeFont: "Code font",
+  fontDefault: "Theme default",
+  mathEnabled: "Math formulas ($…$)",
+  copy: "Copy",
+  copied: "Copied",
+  diagramError: "Unable to draw this Mermaid diagram:",
 };
 
 const lang = (navigator.language || "fr").toLowerCase();

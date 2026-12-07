@@ -1,5 +1,6 @@
+import "katex/dist/katex.min.css";
 import "./styles/app.css";
-import "./styles/theme-github.css";
+import "./styles/reading.css";
 
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -14,6 +15,8 @@ import { basename, dirname, hasScheme, isMarkdownPath, relativeTo, resolveRef, s
 import { Sidebar } from "./sidebar";
 import { SourceEditor } from "./editor";
 import { PreviewFind } from "./find";
+import { addCopyButtons, renderDiagrams } from "./enhance";
+import { loadHighlighter } from "./highlight";
 import { t, uiLang } from "./i18n";
 import { icons } from "./icons";
 
@@ -73,10 +76,36 @@ app.innerHTML = `
     </div>
   </main>
   <div class="settings-popover" role="dialog" aria-label="${t.settings}" hidden>
+    <label class="row">${t.readingTheme}
+      <select name="readingTheme">
+        <option value="github">${t.themeGithub}</option>
+        <option value="sepia">${t.themeSepia}</option>
+        <option value="minimal">${t.themeMinimal}</option>
+        <option value="editorial">${t.themeEditorial}</option>
+      </select>
+    </label>
+    <label class="row">${t.textFont}
+      <input type="text" name="textFont" list="text-fonts" placeholder="${t.fontDefault}" spellcheck="false" />
+    </label>
+    <label class="row">${t.codeFont}
+      <input type="text" name="codeFont" list="code-fonts" placeholder="${t.fontDefault}" spellcheck="false" />
+    </label>
+    <datalist id="text-fonts">
+      <option value="system-ui"></option><option value="Georgia"></option><option value="Charter"></option>
+      <option value="Palatino"></option><option value="Helvetica"></option><option value="Segoe UI"></option>
+      <option value="Noto Sans"></option><option value="Noto Serif"></option><option value="Inter"></option>
+    </datalist>
+    <datalist id="code-fonts">
+      <option value="ui-monospace"></option><option value="SF Mono"></option><option value="Menlo"></option>
+      <option value="Consolas"></option><option value="Cascadia Code"></option><option value="JetBrains Mono"></option>
+      <option value="Fira Code"></option><option value="DejaVu Sans Mono"></option>
+    </datalist>
+    <hr />
     <label><input type="checkbox" name="showAllText" /> ${t.showAllText}</label>
     <label><input type="checkbox" name="showHidden" /> ${t.showHidden}</label>
     <label><input type="checkbox" name="showFrontMatter" /> ${t.showFrontMatter}</label>
     <label><input type="checkbox" name="lineNumbers" /> ${t.lineNumbers}</label>
+    <label><input type="checkbox" name="math" /> ${t.mathEnabled}</label>
     <label class="row">${t.contentWidth}
       <select name="contentWidth">
         <option value="narrow">${t.narrow}</option>
@@ -164,10 +193,30 @@ function persist() {
 
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
+function isDarkTheme(): boolean {
+  return document.documentElement.dataset.theme === "dark";
+}
+
 function applyTheme() {
   const mode: ThemeMode = settings.theme;
   const dark = mode === "dark" || (mode === "system" && darkQuery.matches);
+  const changed = isDarkTheme() !== dark;
   document.documentElement.dataset.theme = dark ? "dark" : "light";
+  // Mermaid draws with fixed colors: redraw diagrams for the new theme.
+  if (changed && renderedText !== null && els.article.querySelector(".mermaid-block")) rerender();
+}
+
+function rerender() {
+  if (renderedText === null || !currentFile) return;
+  const text = renderedText;
+  renderedText = null;
+  renderPreview(text, true);
+}
+
+/** Quotes a font name typed by the user for use in CSS. */
+function cssFont(name: string): string {
+  const clean = name.replace(/["\\;{}<>]/g, "").trim();
+  return /^[a-z-]+$/i.test(clean) ? clean : `"${clean}"`;
 }
 darkQuery.addEventListener("change", applyTheme);
 
@@ -178,6 +227,9 @@ function applyAppearance() {
   rootStyle.setProperty("--editor-font-size", `${Math.round(settings.fontSize * 0.875)}px`);
   rootStyle.setProperty("--sidebar-width", `${settings.sidebarWidth}px`);
   document.documentElement.dataset.width = settings.contentWidth;
+  document.documentElement.dataset.reading = settings.readingTheme;
+  setFontVar("text", settings.textFont);
+  setFontVar("code", settings.codeFont);
   app.classList.toggle("sidebar-hidden", settings.sidebarHidden);
   applyViewMode();
   setPressed("follow-end", settings.followEnd);
@@ -186,6 +238,18 @@ function applyAppearance() {
     const value = settings[input.name as keyof Settings];
     if (input instanceof HTMLInputElement && input.type === "checkbox") input.checked = Boolean(value);
     else input.value = String(value);
+  }
+}
+
+function setFontVar(kind: "text" | "code", value: string) {
+  const html = document.documentElement;
+  const attr = kind === "text" ? "textFont" : "codeFont";
+  if (value.trim()) {
+    html.dataset[attr] = "";
+    html.style.setProperty(`--user-${kind}-font`, cssFont(value));
+  } else {
+    delete html.dataset[attr];
+    html.style.removeProperty(`--user-${kind}-font`);
   }
 }
 
@@ -414,6 +478,7 @@ function renderPreview(text: string, keepScroll: boolean) {
       frontMatter: settings.showFrontMatter ? "box" : "hidden",
       frontMatterLabel: t.frontMatter,
       remoteImageLabel: t.remoteImage,
+      math: settings.math,
       resolveImage: (src) => (hasScheme(src) ? null : convertFileSrc(resolveRef(dir, root ?? dir, src))),
     });
     toc = r.toc;
@@ -426,9 +491,17 @@ function renderPreview(text: string, keepScroll: boolean) {
     els.article.classList.add("plain");
     els.article.replaceChildren(pre);
   }
+  const labels = { copy: t.copy, copied: t.copied, diagramError: t.diagramError };
+  addCopyButtons(els.article, labels);
   renderToc(toc);
   renderBreadcrumb();
   if (findQuery) runFind();
+  void renderDiagrams(els.article, isDarkTheme(), labels).then(() => {
+    // Diagrams change the height of the page: restore the reading position.
+    if (seq !== renderSeq) return;
+    if (settings.followEnd) els.scroller.scrollTop = els.scroller.scrollHeight;
+    else if (keepScroll) els.scroller.scrollTop = scrollTop;
+  });
 
   if (settings.followEnd) {
     els.scroller.scrollTop = els.scroller.scrollHeight;
@@ -664,11 +737,7 @@ els.settings.addEventListener("change", (e) => {
   applyAppearance();
   persist();
   if (key === "showAllText" || key === "showHidden") void refreshTree();
-  if (key === "showFrontMatter" && renderedText !== null) {
-    const text = renderedText;
-    renderedText = null;
-    renderPreview(text, true);
-  }
+  if (key === "showFrontMatter" || key === "math") rerender();
 });
 
 els.filter.addEventListener("input", () => sidebar.setFilter(els.filter.value));
@@ -774,6 +843,12 @@ els.resizer.addEventListener("pointerdown", (e) => {
 async function start() {
   settings = await api.loadSettings().catch(() => ({ ...DEFAULT_SETTINGS }));
   applyAppearance();
+  // Code highlighting arrives a moment after the first render.
+  void loadHighlighter()
+    .then(() => {
+      if (renderedText?.includes("```") || renderedText?.includes("~~~")) rerender();
+    })
+    .catch(console.error);
 
   const win = getCurrentWebviewWindow();
   await win.listen<FsChange>("fs-change", (event) => {

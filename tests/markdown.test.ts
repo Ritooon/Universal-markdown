@@ -114,3 +114,33 @@ describe("paths", () => {
     expect(relativeTo("/r", "/rx/a.md")).toBe("/rx/a.md");
   });
 });
+
+describe("code, math and diagrams", () => {
+  it("renders KaTeX inline and block math, and leaves prices alone", () => {
+    const { html } = renderMarkdown("Euler : $e^{i\\pi} + 1 = 0$\n\n$$\n\\int_0^1 x\\,dx\n$$\n\nCoût : 5 $ ou 10 $.");
+    expect(html).toContain('class="katex"');
+    expect(html).toContain("katex-display");
+    expect(html).toContain("<math");
+    expect(html).toContain("Coût : 5 $ ou 10 $.");
+    expect(renderMarkdown("De $5 à $10").html).not.toContain("katex");
+    expect(renderMarkdown("```math\nx^2\n```").html).toContain("katex-display");
+    expect(renderMarkdown("Bloc : $$x^2$$ inline").html).toContain("katex-display");
+    expect(renderMarkdown("Échappé : \\$x$").html).not.toContain("katex");
+    expect(renderMarkdown("$x$", { math: false }).html).not.toContain("katex");
+  });
+
+  it("shows KaTeX errors without throwing", () => {
+    const { html } = renderMarkdown("$\\frac{1}{$");
+    expect(html).toContain("katex-error");
+  });
+
+  it("highlights code once Shiki is loaded, and keeps mermaid blocks plain", async () => {
+    const { loadHighlighter } = await import("../src/highlight");
+    await loadHighlighter();
+    const { html } = renderMarkdown("```ts\nconst x: number = 1;\n```\n\n```mermaid\ngraph TD; A-->B\n```\n\n```inconnu\nx\n```");
+    expect(html).toContain('class="shiki');
+    expect(html).toContain("--shiki-dark");
+    expect(html).toContain('class="language-mermaid"');
+    expect(html).toContain('class="language-inconnu"');
+  });
+});

@@ -9,7 +9,8 @@ Un lecteur Markdown de bureau pour macOS, Windows et Linux : ouvrez un dossier, 
 - Arborescence du dossier ouvert (fichiers `.md`, `.markdown`, `.mdx`), filtre par nom, navigation au clavier.
 - Rendu CommonMark + GFM : tableaux, listes de tâches, barré, autoliens, notes de bas de page, front matter YAML en encadré.
 - Images locales relatives, liens vers d'autres fichiers Markdown ouverts dans l'app, liens web ouverts dans le navigateur.
-- Table des matières, thème GitHub clair et sombre (suit le système).
+- Table des matières ; quatre thèmes de lecture (GitHub, Sépia, Minimal, Éditorial), chacun en clair et sombre (suit le système) ; police du texte et du code réglables.
+- Coloration syntaxique des blocs de code (Shiki) avec bouton « copier », diagrammes Mermaid (code source et erreur affichés si le diagramme est invalide), formules KaTeX `$…$`, `$$…$$` et blocs ```` ```math ````.
 - Rafraîchissement en direct sans perdre la position de lecture, option « suivre la fin ».
 - Édition rapide : vue source (CodeMirror) ou côte à côte avec l'aperçu, enregistrement atomique qui garde l'encodage et les fins de ligne, alerte avant de perdre des modifications, choix « recharger » ou « garder ma version » si le fichier change sur le disque.
 - Recherche dans le document, en aperçu comme en source (sans tenir compte des accents en aperçu).
@@ -42,7 +43,7 @@ cargo test --manifest-path src-tauri/Cargo.toml   # tests Rust
 npm run tauri build    # installeurs pour l'OS courant
 ```
 
-Organisation : `src/` contient l'interface (TypeScript, markdown-it, DOMPurify) et `src-tauri/` le cœur Rust (accès aux fichiers, surveillance du disque, réglages). L'interface n'accède jamais au disque directement : elle passe par des commandes Rust limitées aux dossiers ouverts par l'utilisateur.
+Organisation : `src/` contient l'interface (TypeScript, markdown-it, DOMPurify, CodeMirror, Shiki, Mermaid, KaTeX) et `src-tauri/` le cœur Rust (accès aux fichiers, surveillance du disque, réglages). L'interface n'accède jamais au disque directement : elle passe par des commandes Rust limitées aux dossiers ouverts par l'utilisateur.
 
 ## Licence
 

@@ -32,6 +32,8 @@ export interface Doc {
 
 export type ViewMode = "preview" | "source" | "split";
 
+export type ReadingTheme = "github" | "sepia" | "minimal" | "editorial";
+
 export type ThemeMode = "system" | "light" | "dark";
 export type ContentWidth = "narrow" | "medium" | "wide" | "full";
 
@@ -50,6 +52,11 @@ export interface Settings {
   theme: ThemeMode;
   viewMode: ViewMode;
   lineNumbers: boolean;
+  readingTheme: ReadingTheme;
+  /** CSS font family names typed by the user; empty = theme default. */
+  textFont: string;
+  codeFont: string;
+  math: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -65,6 +72,10 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
   viewMode: "preview",
   lineNumbers: true,
+  readingTheme: "github",
+  textFont: "",
+  codeFont: "",
+  math: true,
 };
 
 export const api = {
