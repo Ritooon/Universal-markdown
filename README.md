@@ -13,6 +13,8 @@ Un lecteur Markdown de bureau pour macOS, Windows et Linux : ouvrez un dossier, 
 - Coloration syntaxique des blocs de code (Shiki) avec bouton « copier », diagrammes Mermaid (code source et erreur affichés si le diagramme est invalide), formules KaTeX `$…$`, `$$…$$` et blocs ```` ```math ````.
 - Rafraîchissement en direct sans perdre la position de lecture, option « suivre la fin ».
 - Édition rapide : vue source (CodeMirror) ou côte à côte avec l'aperçu, enregistrement atomique qui garde l'encodage et les fins de ligne, alerte avant de perdre des modifications, choix « recharger » ou « garder ma version » si le fichier change sur le disque.
+- Favoris (étoile, `Ctrl/⌘+D`) et dossiers épinglés en tête de barre latérale, grisés si le fichier a disparu ; stockés dans les réglages de l'app, jamais dans vos dossiers.
+- Clic droit dans l'arborescence : nouveau fichier ou dossier, renommer, mettre à la corbeille, afficher dans le gestionnaire de fichiers, ouvrir dans l'éditeur par défaut, copier le chemin.
 - Recherche dans le document, en aperçu comme en source (sans tenir compte des accents en aperçu).
 - HTML assaini, images distantes bloquées par défaut, accès disque limité aux dossiers ouverts, aucun appel réseau.
 
@@ -26,6 +28,7 @@ Un lecteur Markdown de bureau pour macOS, Windows et Linux : ouvrez un dossier, 
 | Côte à côte | `⌥⌘U` | `Ctrl+Alt+U` |
 | Rechercher | `⌘F` | `Ctrl+F` |
 | Enregistrer | `⌘S` | `Ctrl+S` |
+| Ajouter / retirer des favoris | `⌘D` | `Ctrl+D` |
 | Masquer la barre latérale | `⌘\` | `Ctrl+\` |
 | Taille du texte | `⌘+` `⌘-` `⌘0` | `Ctrl++` `Ctrl+-` `Ctrl+0` |
 | Fichier précédent / suivant | `⌘[` `⌘]` | `Ctrl+[` `Ctrl+]` |

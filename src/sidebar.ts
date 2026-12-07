@@ -16,9 +16,17 @@ export class Sidebar {
   constructor(
     private readonly list: HTMLElement,
     private readonly onOpen: (path: string) => void,
+    /** Right click (or the context-menu key) on an item, or on empty space (path null). */
+    private readonly onContextMenu: (path: string | null, isDir: boolean, event: MouseEvent) => void = () => {},
   ) {
     list.setAttribute("role", "tree");
     list.addEventListener("click", (e) => this.handleClick(e));
+    list.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      const el = (e.target as HTMLElement).closest<HTMLElement>(".tree-item");
+      el?.focus();
+      this.onContextMenu(el?.dataset.path ?? null, el?.classList.contains("dir") ?? true, e);
+    });
     list.addEventListener("keydown", (e) => this.handleKey(e));
   }
 
@@ -29,6 +37,12 @@ export class Sidebar {
     this.files = [];
     if (tree) collectFiles(tree, this.files);
     if (this.active) this.revealAncestors(this.active);
+    this.render();
+  }
+
+  /** Expands a folder (used after creating something inside it). */
+  expand(path: string) {
+    this.expanded.add(path);
     this.render();
   }
 

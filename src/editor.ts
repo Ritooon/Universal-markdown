@@ -137,6 +137,11 @@ export class SourceEditor {
     this.view.focus();
   }
 
+  cursorToEnd() {
+    const end = this.view.state.doc.length;
+    this.view.dispatch({ selection: { anchor: end }, scrollIntoView: true });
+  }
+
   openSearch() {
     openSearchPanel(this.view);
   }

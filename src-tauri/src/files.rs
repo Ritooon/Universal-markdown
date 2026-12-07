@@ -15,6 +15,11 @@ impl Roots {
         }
     }
 
+    /// True when `path` is one of the opened folders themselves.
+    pub fn is_root(&self, path: &Path) -> bool {
+        self.0.lock().unwrap().iter().any(|r| r == path)
+    }
+
     /// Canonicalises `path` and checks that it lies inside an opened root.
     pub fn check(&self, path: &str) -> Result<PathBuf, String> {
         let canonical = canonicalize(Path::new(path))?;

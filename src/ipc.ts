@@ -37,6 +37,12 @@ export type ReadingTheme = "github" | "sepia" | "minimal" | "editorial";
 export type ThemeMode = "system" | "light" | "dark";
 export type ContentWidth = "narrow" | "medium" | "wide" | "full";
 
+/** A starred file, with the folder it was starred from (reopened with it). */
+export interface Favorite {
+  path: string;
+  root: string;
+}
+
 export interface Settings {
   lastRoot?: string;
   lastFile?: string;
@@ -57,6 +63,8 @@ export interface Settings {
   textFont: string;
   codeFont: string;
   math: boolean;
+  favorites: Favorite[];
+  pinnedFolders: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -76,6 +84,8 @@ export const DEFAULT_SETTINGS: Settings = {
   textFont: "",
   codeFont: "",
   math: true,
+  favorites: [],
+  pinnedFolders: [],
 };
 
 export const api = {
@@ -86,6 +96,13 @@ export const api = {
   writeDoc: (path: string, doc: Omit<Doc, "mtime">) =>
     invoke<number>("write_doc", { path, text: doc.text, encoding: doc.encoding, lineEnding: doc.lineEnding }),
   pathExists: (path: string) => invoke<boolean>("path_exists", { path }),
+  pathsExist: (paths: string[]) => invoke<boolean[]>("paths_exist", { paths }),
+  createFile: (dir: string, name: string) => invoke<string>("create_file", { dir, name }),
+  createDir: (parent: string, name: string) => invoke<string>("create_dir", { parent, name }),
+  renamePath: (path: string, newName: string) => invoke<string>("rename_path", { path, newName }),
+  trashPath: (path: string) => invoke<void>("trash_path", { path }),
+  openDefault: (path: string) => invoke<void>("open_default", { path }),
+  reveal: (path: string) => invoke<void>("reveal", { path }),
   launchPath: () => invoke<string | null>("launch_path"),
   loadSettings: async (): Promise<Settings> => ({
     ...DEFAULT_SETTINGS,

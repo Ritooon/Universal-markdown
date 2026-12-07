@@ -6,7 +6,8 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { listen } from "@tauri-apps/api/event";
-import { open as openDialog, message } from "@tauri-apps/plugin-dialog";
+import { open as openDialog, message, ask } from "@tauri-apps/plugin-dialog";
+import { Menu } from "@tauri-apps/api/menu";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 import { api, DEFAULT_SETTINGS, type Doc, type FsChange, type Settings, type ThemeMode, type ViewMode } from "./ipc";
@@ -17,10 +18,12 @@ import { SourceEditor } from "./editor";
 import { PreviewFind } from "./find";
 import { addCopyButtons, renderDiagrams } from "./enhance";
 import { loadHighlighter } from "./highlight";
+import { promptText } from "./dialogs";
 import { t, uiLang } from "./i18n";
 import { icons } from "./icons";
 
 const isMac = navigator.userAgent.includes("Mac");
+const isWindows = navigator.userAgent.includes("Windows");
 const MOD = isMac ? "⌘" : "Ctrl+";
 const MIN_FONT = 11;
 const MAX_FONT = 28;
@@ -33,7 +36,9 @@ app.innerHTML = `
     <div class="sidebar-head">
       <button class="icon-btn" data-action="open-folder" title="${t.openFolder} (${MOD}O)">${icons.folder}</button>
       <span class="root-name"></span>
+      <button class="icon-btn" data-action="pin-root" title="${t.pinFolder}" aria-pressed="false" hidden>${icons.pin}</button>
     </div>
+    <div class="shortcuts"></div>
     <input class="filter" type="search" placeholder="${t.filterPlaceholder}" aria-label="${t.filterPlaceholder}" spellcheck="false" />
     <div class="tree"></div>
   </aside>
@@ -43,6 +48,7 @@ app.innerHTML = `
       <button class="icon-btn" data-action="toggle-sidebar" title="${t.toggleSidebar} (${MOD}\\)">${icons.sidebar}</button>
       <nav class="breadcrumb" aria-label="Chemin"></nav>
       <span class="dirty-dot" title="${t.unsaved}" hidden></span>
+      <button class="icon-btn star" data-action="toggle-favorite" title="${t.addFavorite} (${MOD}D)" aria-pressed="false" hidden>${icons.star}</button>
       <span class="spacer"></span>
       <div class="segmented" role="group">
         <button class="icon-btn" data-action="view-preview" title="${t.viewPreview} (${MOD}U)" aria-pressed="false">${icons.preview}</button>
@@ -125,6 +131,9 @@ const $ = <T extends HTMLElement>(sel: string) => app.querySelector<T>(sel)!;
 const els = {
   sidebar: $("aside.sidebar"),
   rootName: $(".root-name"),
+  pinRoot: $("[data-action=pin-root]"),
+  shortcuts: $(".shortcuts"),
+  star: $(".star"),
   filter: $<HTMLInputElement>(".filter"),
   tree: $(".tree"),
   resizer: $(".resizer"),
@@ -156,7 +165,11 @@ let renderSeq = 0;
 let conflictPending = false;
 let splitTimer: number | undefined;
 
-const sidebar = new Sidebar(els.tree, (path) => void openFile(path));
+const sidebar = new Sidebar(
+  els.tree,
+  (path) => void openFile(path),
+  (path, isDir, event) => void showTreeMenu(path, isDir, event),
+);
 const finder = new PreviewFind(els.article);
 const editor = new SourceEditor(
   els.editorPane,
@@ -294,6 +307,231 @@ function showNotice(text: string | null) {
   els.notice.textContent = text ?? "";
 }
 
+// ---------------------------------------------------------------- favorites & pinned folders
+
+function isFavorite(path: string | null): boolean {
+  return !!path && settings.favorites.some((f) => f.path === path);
+}
+
+function toggleFavorite(path: string | null = currentFile) {
+  if (!path || !root) return;
+  if (isFavorite(path)) settings.favorites = settings.favorites.filter((f) => f.path !== path);
+  else settings.favorites = [...settings.favorites, { path, root: path.startsWith(root) ? root : dirname(path) }];
+  persist();
+  void renderShortcuts();
+}
+
+function togglePin(folder: string | null = root) {
+  if (!folder) return;
+  if (settings.pinnedFolders.includes(folder)) settings.pinnedFolders = settings.pinnedFolders.filter((f) => f !== folder);
+  else settings.pinnedFolders = [...settings.pinnedFolders, folder];
+  persist();
+  void renderShortcuts();
+}
+
+let shortcutsSeq = 0;
+async function renderShortcuts() {
+  const seq = ++shortcutsSeq;
+  const fav = isFavorite(currentFile);
+  els.star.hidden = !currentFile;
+  els.star.setAttribute("aria-pressed", String(fav));
+  els.star.title = `${fav ? t.removeFavorite : t.addFavorite} (${MOD}D)`;
+  const pinned = !!root && settings.pinnedFolders.includes(root);
+  els.pinRoot.hidden = !root;
+  els.pinRoot.setAttribute("aria-pressed", String(pinned));
+  els.pinRoot.title = pinned ? t.unpinFolder : t.pinFolder;
+
+  const favs = settings.favorites;
+  const pins = settings.pinnedFolders;
+  const exists = await api.pathsExist([...favs.map((f) => f.path), ...pins]).catch(() => [] as boolean[]);
+  if (seq !== shortcutsSeq) return;
+  const frag = document.createDocumentFragment();
+  const section = (title: string) => {
+    const h = document.createElement("h2");
+    h.className = "section-title";
+    h.textContent = title;
+    frag.append(h);
+  };
+  const item = (kind: "favorite" | "pinned", path: string, ok: boolean, active: boolean) => {
+    const el = document.createElement("div");
+    el.className = `shortcut ${kind}` + (ok ? "" : " missing") + (active ? " active" : "");
+    el.tabIndex = 0;
+    el.dataset.path = path;
+    el.title = ok ? path : `${t.missing} : ${path}`;
+    const icon = document.createElement("span");
+    icon.className = "icon";
+    icon.innerHTML = kind === "favorite" ? icons.star : icons.folder;
+    const label = document.createElement("span");
+    label.className = "label";
+    label.textContent = basename(path);
+    el.append(icon, label);
+    frag.append(el);
+  };
+  if (favs.length) {
+    section(t.favorites);
+    favs.forEach((f, i) => item("favorite", f.path, exists[i] ?? true, f.path === currentFile));
+  }
+  if (pins.length) {
+    section(t.pinned);
+    pins.forEach((p, i) => item("pinned", p, exists[favs.length + i] ?? true, p === root));
+  }
+  els.shortcuts.replaceChildren(frag);
+}
+
+async function openShortcut(el: HTMLElement) {
+  if (el.classList.contains("missing")) return;
+  const path = el.dataset.path!;
+  if (el.classList.contains("pinned")) {
+    await openPath(path);
+    return;
+  }
+  const fav = settings.favorites.find((f) => f.path === path);
+  if (fav && fav.root !== root) await openPath(fav.root);
+  if (root && path.startsWith(root)) await openFile(path);
+  else await openPath(path);
+}
+
+els.shortcuts.addEventListener("click", (e) => {
+  const el = (e.target as HTMLElement).closest<HTMLElement>(".shortcut");
+  if (el) void openShortcut(el);
+});
+els.shortcuts.addEventListener("keydown", (e) => {
+  const el = (e.target as HTMLElement).closest<HTMLElement>(".shortcut");
+  if (el && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    void openShortcut(el);
+  }
+});
+els.shortcuts.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  const el = (e.target as HTMLElement).closest<HTMLElement>(".shortcut");
+  if (!el) return;
+  const path = el.dataset.path!;
+  const pinned = el.classList.contains("pinned");
+  void Menu.new({
+    items: [
+      pinned
+        ? { text: t.unpinFolder, action: () => togglePin(path) }
+        : { text: t.removeFavorite, action: () => toggleFavorite(path) },
+      { item: "Separator" },
+      { text: t.copyPath, action: () => void navigator.clipboard.writeText(path) },
+    ],
+  }).then((m) => m.popup());
+});
+
+// ---------------------------------------------------------------- file management
+
+const revealLabel = isMac ? t.revealMac : isWindows ? t.revealWin : t.revealLinux;
+
+async function showTreeMenu(path: string | null, isDir: boolean, _event: MouseEvent) {
+  if (!root) return;
+  const target = path ?? root;
+  const dir = isDir ? target : dirname(target);
+  const isRoot = target === root;
+  type Item = { text: string; action: () => void; enabled?: boolean } | { item: "Separator" };
+  const items: Item[] = [
+    { text: t.newFile, action: () => void newFile(dir) },
+    { text: t.newFolder, action: () => void newFolder(dir) },
+    { item: "Separator" },
+  ];
+  if (!isDir) {
+    items.push(
+      { text: isFavorite(target) ? t.removeFavorite : t.addFavorite, action: () => toggleFavorite(target) },
+      { text: t.openDefault, action: () => void api.openDefault(target).catch((e) => showNotice(String(e))) },
+    );
+  } else {
+    const pinned = settings.pinnedFolders.includes(target);
+    items.push({ text: pinned ? t.unpinFolder : t.pinFolder, action: () => togglePin(target) });
+  }
+  items.push(
+    { text: revealLabel, action: () => void api.reveal(target).catch((e) => showNotice(String(e))) },
+    { text: t.copyPath, action: () => void navigator.clipboard.writeText(target) },
+  );
+  if (!isRoot) {
+    items.push(
+      { item: "Separator" },
+      { text: t.rename, action: () => void renameItem(target) },
+      { text: t.moveToTrash, action: () => void trashItem(target, isDir) },
+    );
+  }
+  const menu = await Menu.new({ items });
+  await menu.popup();
+}
+
+async function newFile(dir: string) {
+  const name = await promptText(t.newFileTitle, "", t.ok, t.cancel);
+  if (!name) return;
+  try {
+    const path = await api.createFile(dir, name);
+    await refreshTree();
+    if (dir !== root) sidebar.expand(dir);
+    await openFile(path);
+    if (settings.viewMode === "preview") setViewMode("source");
+    editor.cursorToEnd();
+    editor.focus();
+  } catch (e) {
+    showNotice(String(e));
+  }
+}
+
+async function newFolder(parent: string) {
+  const name = await promptText(t.newFolderTitle, "", t.ok, t.cancel);
+  if (!name) return;
+  try {
+    const path = await api.createDir(parent, name);
+    await refreshTree();
+    sidebar.expand(path);
+  } catch (e) {
+    showNotice(String(e));
+  }
+}
+
+/** Rewrites stored paths after a rename (favorites, pins, open file). */
+function remapPaths(from: string, to: string) {
+  const remap = (p: string) => (p === from ? to : p.startsWith(from) && /[\\/]/.test(p[from.length]) ? to + p.slice(from.length) : p);
+  settings.favorites = settings.favorites.map((f) => ({ ...f, path: remap(f.path) }));
+  settings.pinnedFolders = settings.pinnedFolders.map(remap);
+  if (currentFile) currentFile = remap(currentFile);
+  if (settings.lastFile) settings.lastFile = remap(settings.lastFile);
+  persist();
+}
+
+async function renameItem(path: string) {
+  const name = await promptText(t.renameTitle, basename(path), t.ok, t.cancel);
+  if (!name || name === basename(path)) return;
+  try {
+    const renamed = await api.renamePath(path, name);
+    remapPaths(path, renamed);
+    await refreshTree();
+    if (currentFile) sidebar.setActive(currentFile);
+    renderBreadcrumb();
+    updateDirty();
+    void renderShortcuts();
+  } catch (e) {
+    showNotice(String(e));
+  }
+}
+
+async function trashItem(path: string, isDir: boolean) {
+  const question = (isDir ? t.trashFolderQuestion : t.trashQuestion).replace("{name}", basename(path));
+  const yes = await ask(question, { kind: "warning", okLabel: t.moveToTrash, cancelLabel: t.cancel });
+  if (!yes) return;
+  try {
+    await api.trashPath(path);
+    const affected = currentFile && (currentFile === path || currentFile.startsWith(path + (path.includes("\\") ? "\\" : "/")));
+    if (affected) {
+      currentFile = null;
+      doc = null;
+      renderedText = null;
+      showWelcome();
+    }
+    await refreshTree();
+    void renderShortcuts();
+  } catch (e) {
+    showNotice(String(e));
+  }
+}
+
 function updateDirty() {
   const dirty = isDirty();
   els.dirtyDot.hidden = !dirty;
@@ -323,6 +561,7 @@ function showWelcome() {
   editor.setReadOnly(true);
   renderBreadcrumb();
   updateDirty();
+  void renderShortcuts();
 }
 
 // ---------------------------------------------------------------- unsaved changes
@@ -380,6 +619,7 @@ async function openPath(path: string) {
     }
     els.rootName.textContent = basename(root!);
     els.rootName.title = root!;
+    void renderShortcuts();
     await refreshTree();
     if (result.file) await openFile(result.file);
     else if (!currentFile) {
@@ -425,6 +665,7 @@ async function openFile(path: string, fragment = "") {
   renderPreview(loaded.text, sameFile);
   sidebar.setActive(path);
   updateDirty();
+  void renderShortcuts();
   settings.lastFile = path;
   persist();
   if (fragment) scrollToId(fragment);
@@ -705,6 +946,8 @@ const actions: Record<string, () => void> = {
   "find-next": () => stepFind(1),
   "find-prev": () => stepFind(-1),
   "find-close": () => closeFind(),
+  "toggle-favorite": () => toggleFavorite(),
+  "pin-root": () => togglePin(),
   "conflict-reload": () => {
     if (doc) editor.setText(doc.text);
     conflictPending = false;
@@ -782,6 +1025,9 @@ document.addEventListener(
         case "s":
           actions.save();
           return true;
+        case "d":
+          actions["toggle-favorite"]();
+          return true;
         case "f":
           // In the editor, CodeMirror's own search panel handles it.
           if (inEditor) return false;
@@ -843,6 +1089,7 @@ els.resizer.addEventListener("pointerdown", (e) => {
 async function start() {
   settings = await api.loadSettings().catch(() => ({ ...DEFAULT_SETTINGS }));
   applyAppearance();
+  void renderShortcuts();
   // Code highlighting arrives a moment after the first render.
   void loadHighlighter()
     .then(() => {
@@ -852,7 +1099,10 @@ async function start() {
 
   const win = getCurrentWebviewWindow();
   await win.listen<FsChange>("fs-change", (event) => {
-    if (event.payload.structural) void refreshTree();
+    if (event.payload.structural) {
+      void refreshTree();
+      void renderShortcuts();
+    }
     if (!conflictPending) void reloadCurrent();
   });
   await win.onCloseRequested(async (event) => {

@@ -15,5 +15,7 @@ export const icons = {
   split: svg('<rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M8 2.5v11"/>'),
   up: svg('<path d="M4 10l4-4 4 4"/>'),
   down: svg('<path d="M4 6l4 4 4-4"/>'),
+  star: svg('<path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/>'),
+  pin: svg('<path d="M10 1.8 14.2 6l-2.4.8-2.6 2.6.3 3.1-1.3 1.3-2.6-2.6L2.5 14l-.5-.5 2.8-3.1L2.2 7.8l1.3-1.3 3.1.3 2.6-2.6z"/>'),
   close: svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
 };
