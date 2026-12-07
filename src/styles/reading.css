@@ -1,0 +1,462 @@
+/*
+ * Reading themes. Each theme sets variables on :root[data-reading]; the rules
+ * below are shared. Every theme exists in light and dark (data-theme).
+ * Text colors meet WCAG AA (4.5:1) against their background.
+ */
+
+/* ---------- GitHub (default) */
+:root {
+  --fg: #1f2328;
+  --muted: #59636e;
+  --link: #0969da;
+  --border: #d1d9e0;
+  --border-muted: #d1d9e0b3;
+  --code-bg: #818b981f;
+  --pre-bg: #f6f8fa;
+  --table-alt: #f6f8fa;
+  --quote: #59636e;
+  --quote-bar: #d1d9e0;
+  --mark: #fff8c5;
+  --doc-font: var(--ui-font);
+  --heading-font: var(--doc-font);
+  --doc-line-height: 1.6;
+  --heading-weight: 600;
+  --heading-rule: 1px solid var(--border-muted);
+  --link-decoration: none;
+}
+:root[data-theme="dark"] {
+  --fg: #f0f6fc;
+  --muted: #9198a1;
+  --link: #4493f8;
+  --border: #3d444d;
+  --border-muted: #3d444db3;
+  --code-bg: #656c7633;
+  --pre-bg: #151b23;
+  --table-alt: #151b23;
+  --quote: #9198a1;
+  --quote-bar: #3d444d;
+  --mark: #bb800926;
+}
+
+/* ---------- Sépia: warm paper, book serif */
+:root[data-reading="sepia"] {
+  --doc-bg: #f6efdf;
+  --chrome-bg: #ede3cc;
+  --chrome-border: #dccfb1;
+  --chrome-fg: #3b2f20;
+  --chrome-muted: #6e5c43;
+  --fg: #3b2f20;
+  --muted: #6e5c43;
+  --link: #8c4510;
+  --border: #d8c8a6;
+  --border-muted: #d8c8a6;
+  --code-bg: #e8dcc0;
+  --pre-bg: #efe5cd;
+  --table-alt: #f0e6cf;
+  --quote: #6e5c43;
+  --quote-bar: #c9b48a;
+  --mark: #f2d98b;
+  --doc-font: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif;
+  --doc-line-height: 1.7;
+}
+:root[data-reading="sepia"][data-theme="dark"] {
+  --doc-bg: #1e1913;
+  --chrome-bg: #17130e;
+  --chrome-border: #3a3127;
+  --chrome-fg: #e6d8bf;
+  --chrome-muted: #b09d80;
+  --fg: #e6d8bf;
+  --muted: #b09d80;
+  --link: #e8a866;
+  --border: #4a3f31;
+  --border-muted: #4a3f31;
+  --code-bg: #3a3127;
+  --pre-bg: #2a231b;
+  --table-alt: #251f18;
+  --quote: #b09d80;
+  --quote-bar: #6b5a44;
+  --mark: #6b521c;
+}
+
+/* ---------- Minimal: quiet, airy, no rules */
+:root[data-reading="minimal"] {
+  --doc-bg: #ffffff;
+  --fg: #262626;
+  --muted: #666666;
+  --link: #262626;
+  --border: #e5e5e5;
+  --border-muted: transparent;
+  --code-bg: #f2f2f2;
+  --pre-bg: #f7f7f7;
+  --table-alt: transparent;
+  --quote: #595959;
+  --quote-bar: #d4d4d4;
+  --mark: #fff3b0;
+  --doc-line-height: 1.8;
+  --heading-weight: 650;
+  --heading-rule: none;
+  --link-decoration: underline;
+}
+:root[data-reading="minimal"][data-theme="dark"] {
+  --doc-bg: #141414;
+  --fg: #e0e0e0;
+  --muted: #a3a3a3;
+  --link: #e0e0e0;
+  --border: #333333;
+  --code-bg: #262626;
+  --pre-bg: #1c1c1c;
+  --quote: #a3a3a3;
+  --quote-bar: #404040;
+  --mark: #5c4e14;
+}
+
+/* ---------- Éditorial: serif body, tight sans headings, red accent */
+:root[data-reading="editorial"] {
+  --doc-bg: #fcfbf8;
+  --fg: #1c1b19;
+  --muted: #5e5a52;
+  --link: #b3261e;
+  --border: #e3dfd6;
+  --border-muted: #e3dfd6;
+  --code-bg: #efece5;
+  --pre-bg: #f4f1ea;
+  --table-alt: #f6f3ed;
+  --quote: #3a3833;
+  --quote-bar: #b3261e;
+  --mark: #fde7a8;
+  --doc-font: Charter, "Bitstream Charter", "Sitka Text", Cambria, "Noto Serif", Georgia, serif;
+  --heading-font: var(--ui-font);
+  --doc-line-height: 1.65;
+  --heading-weight: 750;
+  --heading-rule: none;
+}
+:root[data-reading="editorial"][data-theme="dark"] {
+  --doc-bg: #161514;
+  --fg: #ebe8e1;
+  --muted: #aaa49a;
+  --link: #ff8f84;
+  --border: #36332e;
+  --border-muted: #36332e;
+  --code-bg: #2b2925;
+  --pre-bg: #1f1d1a;
+  --table-alt: #1c1a18;
+  --quote: #d8d3c9;
+  --quote-bar: #ff8f84;
+  --mark: #6b4e12;
+}
+
+/* User font overrides (Settings) */
+:root[data-text-font] .markdown-body {
+  font-family: var(--user-text-font), var(--doc-font);
+}
+:root[data-code-font] .markdown-body {
+  --mono-font: var(--user-code-font), ui-monospace, monospace;
+}
+
+.markdown-body {
+  color: var(--fg);
+  font-family: var(--doc-font);
+  line-height: var(--doc-line-height);
+  word-wrap: break-word;
+}
+
+.markdown-body > *:first-child {
+  margin-top: 0 !important;
+}
+
+.markdown-body p,
+.markdown-body blockquote,
+.markdown-body ul,
+.markdown-body ol,
+.markdown-body dl,
+.markdown-body table,
+.markdown-body pre,
+.markdown-body details {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.markdown-body a {
+  color: var(--link);
+  text-decoration: var(--link-decoration);
+  text-underline-offset: 2px;
+}
+
+.markdown-body a:hover {
+  text-decoration: underline;
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  margin-top: 24px;
+  margin-bottom: 16px;
+  font-family: var(--heading-font);
+  font-weight: var(--heading-weight);
+  line-height: 1.25;
+  scroll-margin-top: 12px;
+}
+
+.markdown-body h1 {
+  font-size: 2em;
+  padding-bottom: 0.3em;
+  border-bottom: var(--heading-rule);
+}
+
+.markdown-body h2 {
+  font-size: 1.5em;
+  padding-bottom: 0.3em;
+  border-bottom: var(--heading-rule);
+}
+
+.markdown-body h3 {
+  font-size: 1.25em;
+}
+
+.markdown-body h4 {
+  font-size: 1em;
+}
+
+.markdown-body h5 {
+  font-size: 0.875em;
+}
+
+.markdown-body h6 {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 2em;
+}
+
+.markdown-body li + li {
+  margin-top: 0.25em;
+}
+
+.markdown-body li > ul,
+.markdown-body li > ol {
+  margin-top: 0.25em;
+  margin-bottom: 0;
+}
+
+.markdown-body .task-list-item {
+  list-style-type: none;
+}
+
+.markdown-body .task-list-item input {
+  margin: 0 0.3em 0.2em -1.4em;
+  vertical-align: middle;
+}
+
+.markdown-body blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0 1em;
+  color: var(--quote);
+  border-left: 0.25em solid var(--quote-bar);
+}
+
+.markdown-body hr {
+  height: 0.25em;
+  margin: 24px 0;
+  padding: 0;
+  border: 0;
+  background: var(--border);
+}
+
+.markdown-body code,
+.markdown-body tt {
+  padding: 0.2em 0.4em;
+  margin: 0;
+  font-family: var(--mono-font);
+  font-size: 85%;
+  white-space: break-spaces;
+  background: var(--code-bg);
+  border-radius: 6px;
+}
+
+.markdown-body pre {
+  padding: 16px;
+  overflow: auto;
+  font-family: var(--mono-font);
+  font-size: 85%;
+  line-height: 1.45;
+  background: var(--pre-bg);
+  border-radius: 6px;
+}
+
+.markdown-body pre code {
+  padding: 0;
+  font-size: 100%;
+  white-space: pre;
+  background: transparent;
+  border-radius: 0;
+}
+
+.markdown-body table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow: auto;
+  border-spacing: 0;
+  border-collapse: collapse;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 6px 13px;
+  border: 1px solid var(--border);
+}
+
+.markdown-body th {
+  font-weight: 600;
+}
+
+.markdown-body tr:nth-child(2n) {
+  background: var(--table-alt);
+}
+
+.markdown-body img {
+  max-width: 100%;
+  box-sizing: content-box;
+}
+
+.markdown-body mark {
+  background: var(--mark);
+  color: inherit;
+}
+
+.markdown-body kbd {
+  display: inline-block;
+  padding: 3px 5px;
+  font: 11px var(--mono-font);
+  line-height: 10px;
+  vertical-align: middle;
+  background: var(--pre-bg);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+}
+
+.markdown-body .footnotes {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+.markdown-body .footnotes-sep {
+  height: 1px;
+}
+
+.markdown-body details summary {
+  cursor: pointer;
+}
+
+/* ---------- theme-specific touches */
+
+:root[data-reading="editorial"] .markdown-body h1 {
+  font-size: 2.4em;
+  letter-spacing: -0.02em;
+}
+:root[data-reading="editorial"] .markdown-body h2 {
+  letter-spacing: -0.01em;
+}
+:root[data-reading="editorial"] .markdown-body blockquote {
+  font-size: 1.15em;
+  font-style: italic;
+  border-left-width: 3px;
+}
+:root[data-reading="minimal"] .markdown-body th,
+:root[data-reading="minimal"] .markdown-body td {
+  border-width: 0 0 1px;
+}
+:root[data-reading="minimal"] .markdown-body hr {
+  height: 1px;
+}
+
+/* ---------- code blocks */
+
+.markdown-body .code-block {
+  position: relative;
+  margin-bottom: 16px;
+}
+.markdown-body .code-block pre {
+  margin-bottom: 0;
+}
+.markdown-body pre.shiki {
+  background: var(--pre-bg) !important;
+}
+.markdown-body .shiki span {
+  color: var(--shiki-light);
+}
+:root[data-theme="dark"] .markdown-body .shiki span {
+  color: var(--shiki-dark);
+}
+.markdown-body .copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--doc-bg);
+  color: var(--muted);
+  font: 12px var(--ui-font);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.markdown-body .code-block:hover .copy-btn,
+.markdown-body .copy-btn:focus-visible,
+.markdown-body .copy-btn.done {
+  opacity: 1;
+}
+
+/* ---------- diagrams and math */
+
+.markdown-body .mermaid-block {
+  margin-bottom: 16px;
+  overflow-x: auto;
+  text-align: center;
+}
+.markdown-body .mermaid-block svg {
+  max-width: 100%;
+  height: auto;
+  font-family: var(--ui-font);
+  line-height: 1.5;
+}
+.markdown-body .diagram-error {
+  margin-bottom: 16px;
+  text-align: left;
+  padding: 10px 14px;
+  border: 1px solid #d1242f;
+  border-radius: 6px;
+}
+.markdown-body .diagram-error-title {
+  margin: 0 0 6px;
+  color: #d1242f;
+  font-weight: 600;
+}
+:root[data-theme="dark"] .markdown-body .diagram-error {
+  border-color: #f85149;
+}
+:root[data-theme="dark"] .markdown-body .diagram-error-title {
+  color: #f85149;
+}
+.markdown-body .diagram-error-message {
+  margin-bottom: 8px;
+  white-space: pre-wrap;
+  background: transparent;
+  padding: 0;
+}
+.markdown-body .math-block {
+  margin-bottom: 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.markdown-body .katex-error {
+  color: #d1242f;
+}

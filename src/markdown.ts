@@ -3,7 +3,9 @@
 import MarkdownIt, { type MarkdownIt as MarkdownItType } from "markdown-it";
 import footnote from "markdown-it-footnote";
 import taskLists from "markdown-it-task-lists";
+import { mathPlugin } from "./math";
 import DOMPurify from "dompurify";
+import { highlight } from "./highlight";
 
 export interface TocEntry {
   level: number;
@@ -22,6 +24,8 @@ export interface RenderOptions {
   frontMatterLabel?: string;
   /** Label of the button shown in place of a blocked remote image. */
   remoteImageLabel?: string;
+  /** Render $…$ and $$…$$ with KaTeX (default true). */
+  math?: boolean;
 }
 
 export interface Rendered {
@@ -73,7 +77,13 @@ function headingIds(md: MarkdownItType) {
 }
 
 function createParser(): MarkdownItType {
-  const md = new MarkdownIt({ html: true, linkify: true, typographer: false });
+  const md = new MarkdownIt({
+    html: true,
+    linkify: true,
+    typographer: false,
+    // Mermaid blocks stay plain: they become diagrams after rendering.
+    highlight: (code, lang) => (lang.trim().toLowerCase() === "mermaid" ? "" : highlight(code, lang)),
+  });
   md.use(footnote);
   md.use(taskLists, { enabled: false, label: true });
   md.use(headingIds);
@@ -81,6 +91,11 @@ function createParser(): MarkdownItType {
 }
 
 const md = createParser();
+const mdMath = createParser().use(mathPlugin);
+
+function parser(math: boolean): MarkdownItType {
+  return math ? mdMath : md;
+}
 
 // DOMPurify hooks are global; they read the options of the render in progress.
 let current: RenderOptions = {};
@@ -129,7 +144,7 @@ function escapeHtml(s: string): string {
 export function renderMarkdown(src: string, options: RenderOptions = {}): Rendered {
   const { frontMatter, body } = splitFrontMatter(src);
   tocSink = [];
-  const raw = md.render(body);
+  const raw = parser(options.math ?? true).render(body);
   const toc = tocSink;
   tocSink = [];
 
