@@ -19,6 +19,7 @@ import { PreviewFind } from "./find";
 import { addCopyButtons, renderDiagrams } from "./enhance";
 import { loadHighlighter } from "./highlight";
 import { promptText } from "./dialogs";
+import { codeBlock, linePrefix, link, makeTable, rule, wrap, type FormatCommand } from "./format";
 import { t, uiLang } from "./i18n";
 import { icons } from "./icons";
 
@@ -75,7 +76,10 @@ app.innerHTML = `
       <button class="icon-btn" data-action="find-close" title="${t.findClose}">${icons.close}</button>
     </div>
     <div class="content">
-      <div class="editor-pane" hidden></div>
+      <div class="editor-pane" hidden>
+        <div class="format-bar" role="toolbar" aria-label="${t.fmtToolbar}"></div>
+        <div class="editor-host"></div>
+      </div>
       <div class="scroller" tabindex="-1">
         <article class="markdown-body"></article>
       </div>
@@ -147,6 +151,8 @@ const els = {
   findInput: $<HTMLInputElement>(".findbar input"),
   findCount: $(".find-count"),
   editorPane: $(".editor-pane"),
+  editorHost: $(".editor-host"),
+  formatBar: $(".format-bar"),
   scroller: $(".scroller"),
   article: $("article"),
   toc: $(".toc-panel"),
@@ -173,9 +179,123 @@ const sidebar = new Sidebar(
   (path, isDir, event) => void showTreeMenu(path, isDir, event),
 );
 const finder = new PreviewFind(els.article);
+
+// ---------------------------------------------------------------- formatting toolbar
+
+const fmt = {
+  bold: wrap("**", "**", t.fmtBoldText),
+  italic: wrap("*", "*", t.fmtItalicText),
+  strike: wrap("~~", "~~", t.fmtStrikeText),
+  code: wrap("`", "`", "code"),
+  link: link(false, t.fmtLinkText),
+  image: link(true, t.fmtImageText),
+  bullets: linePrefix("bullet"),
+  numbers: linePrefix("ordered"),
+  tasks: linePrefix("task"),
+  quote: linePrefix("quote"),
+  codeBlock,
+  table: makeTable(t.fmtColumn),
+  rule,
+} satisfies Record<string, FormatCommand>;
+
+const FORMAT_GROUPS: (keyof typeof fmt)[][] = [
+  ["bold", "italic", "strike", "code"],
+  ["link", "image"],
+  ["bullets", "numbers", "tasks", "quote"],
+  ["codeBlock", "table", "rule"],
+];
+const FORMAT_LABELS: Record<keyof typeof fmt, string> = {
+  bold: `${t.fmtBold} (${MOD}B)`,
+  italic: `${t.fmtItalic} (${MOD}I)`,
+  strike: t.fmtStrike,
+  code: t.fmtCode,
+  link: `${t.fmtLink} (${MOD}K)`,
+  image: t.fmtImage,
+  bullets: t.fmtBullets,
+  numbers: t.fmtNumbers,
+  tasks: t.fmtTasks,
+  quote: t.fmtQuote,
+  codeBlock: t.fmtCodeBlock,
+  table: t.fmtTable,
+  rule: t.fmtRule,
+};
+
+function buildFormatBar() {
+  const heading = document.createElement("select");
+  heading.className = "fmt-heading";
+  heading.title = t.fmtHeading;
+  heading.setAttribute("aria-label", t.fmtHeading);
+  heading.innerHTML =
+    `<option value="0">${t.fmtParagraph}</option>` +
+    [1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}">${t.fmtHeading} ${n}</option>`).join("");
+  heading.addEventListener("change", () => {
+    const level = Number(heading.value);
+    editor.format(level ? linePrefix("heading", level) : clearHeading);
+    syncHeadingSelect();
+  });
+  els.formatBar.append(heading);
+  for (const group of FORMAT_GROUPS) {
+    const sep = document.createElement("span");
+    sep.className = "fmt-sep";
+    els.formatBar.append(sep);
+    for (const name of group) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "icon-btn";
+      b.dataset.fmt = name;
+      b.title = FORMAT_LABELS[name];
+      b.setAttribute("aria-label", FORMAT_LABELS[name]);
+      b.innerHTML = icons[name];
+      els.formatBar.append(b);
+    }
+  }
+  // Keep the editor's selection: buttons must not take focus on click.
+  els.formatBar.addEventListener("mousedown", (e) => {
+    if ((e.target as HTMLElement).closest("button")) e.preventDefault();
+  });
+  els.formatBar.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("button[data-fmt]");
+    if (b) editor.format(fmt[b.dataset.fmt as keyof typeof fmt]);
+  });
+}
+
+/** Removes any heading marks from the selected lines. */
+const clearHeading: FormatCommand = (state) => {
+  const changes = [];
+  const seen = new Set<number>();
+  for (const r of state.selection.ranges) {
+    for (let pos = r.from; pos <= r.to; ) {
+      const line = state.doc.lineAt(pos);
+      if (!seen.has(line.number)) {
+        seen.add(line.number);
+        const m = /^(\s*)(#{1,6}\s+)/.exec(line.text);
+        if (m) changes.push({ from: line.from + m[1].length, to: line.from + m[0].length });
+      }
+      pos = line.to + 1;
+    }
+  }
+  return { changes };
+};
+
+/** Shows the heading level of the line under the cursor in the dropdown. */
+function syncHeadingSelect() {
+  const select = els.formatBar.querySelector<HTMLSelectElement>(".fmt-heading");
+  if (!select) return;
+  const state = editor.view.state;
+  const line = state.doc.lineAt(state.selection.main.head);
+  const m = /^\s*(#{1,6})\s/.exec(line.text);
+  select.value = String(m ? m[1].length : 0);
+}
+
 const editor = new SourceEditor(
-  els.editorPane,
+  els.editorHost,
   {
+    formatKeys: [
+      { key: "Mod-b", run: fmt.bold },
+      { key: "Mod-i", run: fmt.italic },
+      { key: "Mod-k", run: fmt.link },
+    ],
+    onSelection: () => syncHeadingSelect(),
     onChange: () => {
       updateDirty();
       if (settings.viewMode === "split") {
@@ -193,6 +313,7 @@ const editor = new SourceEditor(
   },
   DEFAULT_SETTINGS.lineNumbers,
 );
+buildFormatBar();
 
 function isDirty(): boolean {
   return doc !== null && editor.getText() !== doc.text;

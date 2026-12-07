@@ -15,6 +15,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting, bracketMatching, indentOnInput } from "@codemirror/language";
 import { search, searchKeymap, highlightSelectionMatches, openSearchPanel } from "@codemirror/search";
 import { tags } from "@lezer/highlight";
+import type { FormatCommand } from "./format";
 
 // Colors come from CSS variables so the editor follows the light / dark theme.
 const markdownHighlight = HighlightStyle.define([
@@ -53,7 +54,11 @@ const baseTheme = EditorView.theme({
 export interface EditorCallbacks {
   onChange: (text: string) => void;
   onSave: () => void;
+  /** Editor shortcuts for formatting (Mod-b, Mod-i, Mod-k). */
+  formatKeys?: { key: string; run: FormatCommand }[];
   onScroll?: (ratio: number) => void;
+  /** Called when the cursor moves or the text changes. */
+  onSelection?: () => void;
 }
 
 export class SourceEditor {
@@ -80,6 +85,16 @@ export class SourceEditor {
       baseTheme,
       keymap.of([
         { key: "Mod-s", preventDefault: true, run: () => (callbacks.onSave(), true) },
+        ...(callbacks.formatKeys ?? []).map(({ key, run }) => ({
+          key,
+          preventDefault: true,
+          run: (view: EditorView) => {
+            const spec = run(view.state);
+            if (!spec || view.state.readOnly) return false;
+            view.dispatch(view.state.update(spec, { userEvent: "input.format", scrollIntoView: true }));
+            return true;
+          },
+        })),
         ...searchKeymap,
         ...historyKeymap,
         indentWithTab,
@@ -87,6 +102,7 @@ export class SourceEditor {
       ]),
       EditorView.updateListener.of((u) => {
         if (u.docChanged && !this.silent) callbacks.onChange(u.state.doc.toString());
+        if (u.docChanged || u.selectionSet) callbacks.onSelection?.();
       }),
       EditorView.domEventHandlers({
         scroll: (_e, view) => {
@@ -134,6 +150,14 @@ export class SourceEditor {
   }
 
   focus() {
+    this.view.focus();
+  }
+
+  /** Applies a formatting command to the current selection, then refocuses the editor. */
+  format(cmd: FormatCommand) {
+    if (this.view.state.readOnly) return;
+    const spec = cmd(this.view.state);
+    if (spec) this.view.dispatch(this.view.state.update(spec, { userEvent: "input.format", scrollIntoView: true }));
     this.view.focus();
   }
 
