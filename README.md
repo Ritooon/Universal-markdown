@@ -4,13 +4,15 @@ Un lecteur Markdown de bureau pour macOS, Windows et Linux : ouvrez un dossier, 
 
 *A desktop Markdown reader for macOS, Windows and Linux. Open a folder, click a file, read it rendered, with live reload.*
 
-## Fonctions (v0.1)
+## Fonctions
 
 - Arborescence du dossier ouvert (fichiers `.md`, `.markdown`, `.mdx`), filtre par nom, navigation au clavier.
 - Rendu CommonMark + GFM : tableaux, listes de tâches, barré, autoliens, notes de bas de page, front matter YAML en encadré.
 - Images locales relatives, liens vers d'autres fichiers Markdown ouverts dans l'app, liens web ouverts dans le navigateur.
 - Table des matières, thème GitHub clair et sombre (suit le système).
 - Rafraîchissement en direct sans perdre la position de lecture, option « suivre la fin ».
+- Édition rapide : vue source (CodeMirror) ou côte à côte avec l'aperçu, enregistrement atomique qui garde l'encodage et les fins de ligne, alerte avant de perdre des modifications, choix « recharger » ou « garder ma version » si le fichier change sur le disque.
+- Recherche dans le document, en aperçu comme en source (sans tenir compte des accents en aperçu).
 - HTML assaini, images distantes bloquées par défaut, accès disque limité aux dossiers ouverts, aucun appel réseau.
 
 ## Raccourcis
@@ -19,6 +21,10 @@ Un lecteur Markdown de bureau pour macOS, Windows et Linux : ouvrez un dossier, 
 | --- | --- | --- |
 | Ouvrir un dossier | `⌘O` | `Ctrl+O` |
 | Ouvrir un fichier | `⇧⌘O` | `Ctrl+Shift+O` |
+| Basculer aperçu / source | `⌘U` | `Ctrl+U` |
+| Côte à côte | `⌥⌘U` | `Ctrl+Alt+U` |
+| Rechercher | `⌘F` | `Ctrl+F` |
+| Enregistrer | `⌘S` | `Ctrl+S` |
 | Masquer la barre latérale | `⌘\` | `Ctrl+\` |
 | Taille du texte | `⌘+` `⌘-` `⌘0` | `Ctrl++` `Ctrl+-` `Ctrl+0` |
 | Fichier précédent / suivant | `⌘[` `⌘]` | `Ctrl+[` `Ctrl+]` |

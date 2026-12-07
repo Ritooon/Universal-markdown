@@ -13,6 +13,16 @@
   --hover-bg: rgba(20, 82, 122, 0.08);
   --active-bg: rgba(18, 138, 131, 0.16);
   --doc-bg: #ffffff;
+  --find-hit: #ffe58a;
+  --find-current: #ff9f43;
+  --ed-heading: #0b4f6c;
+  --ed-link: #0969da;
+  --ed-code: #9a3b00;
+  --ed-muted: #8a959d;
+  --ed-quote: #5d6b74;
+  --ed-list: #128a83;
+  --ed-active-line: rgba(20, 82, 122, 0.05);
+  --ed-selection: rgba(18, 138, 131, 0.22);
   color-scheme: light;
 }
 
@@ -25,6 +35,16 @@
   --hover-bg: rgba(255, 255, 255, 0.06);
   --active-bg: rgba(60, 196, 185, 0.2);
   --doc-bg: #0e1116;
+  --find-hit: #6b5a12;
+  --find-current: #b8641c;
+  --ed-heading: #7cc7e8;
+  --ed-link: #4493f8;
+  --ed-code: #f0a868;
+  --ed-muted: #6e7a83;
+  --ed-quote: #9aa7b0;
+  --ed-list: #3cc4b9;
+  --ed-active-line: rgba(255, 255, 255, 0.04);
+  --ed-selection: rgba(60, 196, 185, 0.28);
   color-scheme: dark;
 }
 
@@ -421,4 +441,107 @@ img.remote-blocked {
   border-radius: 6px;
   cursor: pointer;
   background: var(--chrome-bg);
+}
+
+/* ---------- editing */
+
+.dirty-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.dirty-dot[hidden],
+.findbar[hidden],
+.editor-pane[hidden],
+.scroller[hidden] {
+  display: none;
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  margin-right: 6px;
+  border-radius: 8px;
+  background: var(--chrome-bg);
+}
+
+.segmented .icon-btn {
+  width: 26px;
+  height: 24px;
+}
+
+.editor-pane {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+#app[data-view="split"] .editor-pane {
+  border-right: 1px solid var(--chrome-border);
+}
+
+#app[data-view="split"] .markdown-body {
+  padding-left: 28px;
+  padding-right: 28px;
+}
+
+.conflict {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.conflict span {
+  flex: 1;
+}
+
+.conflict button {
+  padding: 3px 10px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.conflict[hidden] {
+  display: none;
+}
+
+.findbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--chrome-border);
+  background: var(--chrome-bg);
+}
+
+.findbar input {
+  width: 240px;
+  padding: 4px 8px;
+  border: 1px solid var(--chrome-border);
+  border-radius: 6px;
+  background: var(--doc-bg);
+  color: inherit;
+  font: inherit;
+}
+
+.find-count {
+  min-width: 70px;
+  padding: 0 6px;
+  color: var(--chrome-muted);
+}
+
+mark.find-hit {
+  background: var(--find-hit);
+  color: inherit;
+  border-radius: 2px;
+}
+
+mark.find-hit.current {
+  background: var(--find-current);
 }

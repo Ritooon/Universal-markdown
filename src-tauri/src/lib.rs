@@ -1,3 +1,4 @@
+pub mod doc;
 pub mod files;
 pub mod settings;
 pub mod tree;
@@ -56,9 +57,22 @@ async fn list_tree(
 }
 
 #[tauri::command]
-async fn read_text(roots: State<'_, Roots>, path: String) -> Result<String, String> {
+async fn read_doc(roots: State<'_, Roots>, path: String) -> Result<doc::Doc, String> {
     let path = roots.check(&path)?;
-    files::read_text(&path)
+    doc::read(&path)
+}
+
+/// Saves a document atomically; returns the new modification time.
+#[tauri::command]
+async fn write_doc(
+    roots: State<'_, Roots>,
+    path: String,
+    text: String,
+    encoding: doc::TextEncoding,
+    line_ending: doc::LineEnding,
+) -> Result<u64, String> {
+    let path = roots.check(&path)?;
+    doc::write(&path, &text, encoding, line_ending)
 }
 
 /// True when `path` exists inside an opened folder (used for greyed-out links).
@@ -112,7 +126,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_path,
             list_tree,
-            read_text,
+            read_doc,
+            write_doc,
             path_exists,
             launch_path,
             load_settings,

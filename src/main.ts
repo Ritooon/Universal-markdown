@@ -5,26 +5,30 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { listen } from "@tauri-apps/api/event";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog, message } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
-import { api, DEFAULT_SETTINGS, type FsChange, type Settings, type ThemeMode } from "./ipc";
+import { api, DEFAULT_SETTINGS, type Doc, type FsChange, type Settings, type ThemeMode, type ViewMode } from "./ipc";
 import { renderMarkdown, type TocEntry } from "./markdown";
 import { basename, dirname, hasScheme, isMarkdownPath, relativeTo, resolveRef, splitFragment } from "./paths";
 import { Sidebar } from "./sidebar";
+import { SourceEditor } from "./editor";
+import { PreviewFind } from "./find";
 import { t, uiLang } from "./i18n";
 import { icons } from "./icons";
 
 const isMac = navigator.userAgent.includes("Mac");
+const MOD = isMac ? "⌘" : "Ctrl+";
 const MIN_FONT = 11;
 const MAX_FONT = 28;
+const SPLIT_RENDER_DELAY = 120;
 
 document.documentElement.lang = uiLang;
 const app = document.getElementById("app")!;
 app.innerHTML = `
   <aside class="sidebar" aria-label="Fichiers">
     <div class="sidebar-head">
-      <button class="icon-btn" data-action="open-folder" title="${t.openFolder} (${isMac ? "⌘" : "Ctrl+"}O)">${icons.folder}</button>
+      <button class="icon-btn" data-action="open-folder" title="${t.openFolder} (${MOD}O)">${icons.folder}</button>
       <span class="root-name"></span>
     </div>
     <input class="filter" type="search" placeholder="${t.filterPlaceholder}" aria-label="${t.filterPlaceholder}" spellcheck="false" />
@@ -33,16 +37,35 @@ app.innerHTML = `
   <div class="resizer" role="separator" aria-orientation="vertical"></div>
   <main class="main">
     <header class="toolbar">
-      <button class="icon-btn" data-action="toggle-sidebar" title="${t.toggleSidebar} (${isMac ? "⌘" : "Ctrl+"}\\)">${icons.sidebar}</button>
+      <button class="icon-btn" data-action="toggle-sidebar" title="${t.toggleSidebar} (${MOD}\\)">${icons.sidebar}</button>
       <nav class="breadcrumb" aria-label="Chemin"></nav>
+      <span class="dirty-dot" title="${t.unsaved}" hidden></span>
       <span class="spacer"></span>
+      <div class="segmented" role="group">
+        <button class="icon-btn" data-action="view-preview" title="${t.viewPreview} (${MOD}U)" aria-pressed="false">${icons.preview}</button>
+        <button class="icon-btn" data-action="view-source" title="${t.viewSource} (${MOD}U)" aria-pressed="false">${icons.source}</button>
+        <button class="icon-btn" data-action="view-split" title="${t.viewSplit} (${isMac ? "⌥⌘" : "Ctrl+Alt+"}U)" aria-pressed="false">${icons.split}</button>
+      </div>
       <button class="icon-btn toggle" data-action="follow-end" title="${t.followEnd}" aria-pressed="false">${icons.follow}</button>
       <button class="icon-btn toggle" data-action="toc" title="${t.toc}" aria-pressed="false">${icons.toc}</button>
       <button class="icon-btn" data-action="theme" title="${t.theme}">${icons.theme}</button>
-      <button class="icon-btn" data-action="settings" title="${t.settings} (${isMac ? "⌘" : "Ctrl+"},)">${icons.settings}</button>
+      <button class="icon-btn" data-action="settings" title="${t.settings} (${MOD},)">${icons.settings}</button>
     </header>
     <div class="notice" hidden></div>
+    <div class="conflict notice" hidden>
+      <span>${t.conflict}</span>
+      <button data-action="conflict-reload">${t.reload}</button>
+      <button data-action="conflict-keep">${t.keepMine}</button>
+    </div>
+    <div class="findbar" hidden>
+      <input type="search" placeholder="${t.find}" aria-label="${t.find}" spellcheck="false" />
+      <span class="find-count"></span>
+      <button class="icon-btn" data-action="find-prev" title="${t.findPrev}">${icons.up}</button>
+      <button class="icon-btn" data-action="find-next" title="${t.findNext}">${icons.down}</button>
+      <button class="icon-btn" data-action="find-close" title="${t.findClose}">${icons.close}</button>
+    </div>
     <div class="content">
+      <div class="editor-pane" hidden></div>
       <div class="scroller" tabindex="-1">
         <article class="markdown-body"></article>
       </div>
@@ -53,6 +76,7 @@ app.innerHTML = `
     <label><input type="checkbox" name="showAllText" /> ${t.showAllText}</label>
     <label><input type="checkbox" name="showHidden" /> ${t.showHidden}</label>
     <label><input type="checkbox" name="showFrontMatter" /> ${t.showFrontMatter}</label>
+    <label><input type="checkbox" name="lineNumbers" /> ${t.lineNumbers}</label>
     <label class="row">${t.contentWidth}
       <select name="contentWidth">
         <option value="narrow">${t.narrow}</option>
@@ -76,7 +100,13 @@ const els = {
   tree: $(".tree"),
   resizer: $(".resizer"),
   breadcrumb: $(".breadcrumb"),
-  notice: $(".notice"),
+  dirtyDot: $(".dirty-dot"),
+  notice: $(".notice:not(.conflict)"),
+  conflict: $(".conflict"),
+  findbar: $(".findbar"),
+  findInput: $<HTMLInputElement>(".findbar input"),
+  findCount: $(".find-count"),
+  editorPane: $(".editor-pane"),
   scroller: $(".scroller"),
   article: $("article"),
   toc: $(".toc-panel"),
@@ -86,13 +116,43 @@ const els = {
 
 // ---------------------------------------------------------------- state
 
-let settings: Settings;
+let settings: Settings = { ...DEFAULT_SETTINGS };
 let root: string | null = null;
 let currentFile: string | null = null;
-let currentText: string | null = null;
+/** The open file as last read from or written to disk. */
+let doc: Doc | null = null;
+/** Text shown in the preview (the editor buffer in split mode). */
+let renderedText: string | null = null;
 let renderSeq = 0;
+let conflictPending = false;
+let splitTimer: number | undefined;
 
 const sidebar = new Sidebar(els.tree, (path) => void openFile(path));
+const finder = new PreviewFind(els.article);
+const editor = new SourceEditor(
+  els.editorPane,
+  {
+    onChange: () => {
+      updateDirty();
+      if (settings.viewMode === "split") {
+        clearTimeout(splitTimer);
+        splitTimer = window.setTimeout(() => renderPreview(editor.getText(), true), SPLIT_RENDER_DELAY);
+      }
+    },
+    onSave: () => void save(),
+    onScroll: (ratio) => {
+      // Keeps the preview roughly aligned with the editor in split mode.
+      if (settings.viewMode !== "split") return;
+      const s = els.scroller;
+      s.scrollTop = ratio * (s.scrollHeight - s.clientHeight);
+    },
+  },
+  DEFAULT_SETTINGS.lineNumbers,
+);
+
+function isDirty(): boolean {
+  return doc !== null && editor.getText() !== doc.text;
+}
 
 let saveTimer: number | undefined;
 function persist() {
@@ -115,17 +175,30 @@ function applyAppearance() {
   applyTheme();
   const rootStyle = document.documentElement.style;
   rootStyle.setProperty("--doc-font-size", `${settings.fontSize}px`);
+  rootStyle.setProperty("--editor-font-size", `${Math.round(settings.fontSize * 0.875)}px`);
   rootStyle.setProperty("--sidebar-width", `${settings.sidebarWidth}px`);
   document.documentElement.dataset.width = settings.contentWidth;
   app.classList.toggle("sidebar-hidden", settings.sidebarHidden);
-  els.toc.hidden = !settings.tocOpen;
-  setPressed("toc", settings.tocOpen);
+  applyViewMode();
   setPressed("follow-end", settings.followEnd);
+  editor.setLineNumbers(settings.lineNumbers);
   for (const input of els.settings.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[name]")) {
     const value = settings[input.name as keyof Settings];
     if (input instanceof HTMLInputElement && input.type === "checkbox") input.checked = Boolean(value);
     else input.value = String(value);
   }
+}
+
+function applyViewMode() {
+  const mode = settings.viewMode;
+  app.dataset.view = mode;
+  els.editorPane.hidden = mode === "preview";
+  els.scroller.hidden = mode === "source";
+  els.toc.hidden = !settings.tocOpen || mode === "source";
+  setPressed("toc", settings.tocOpen);
+  setPressed("view-preview", mode === "preview");
+  setPressed("view-source", mode === "source");
+  setPressed("view-split", mode === "split");
 }
 
 function setPressed(action: string, on: boolean) {
@@ -138,11 +211,30 @@ function setFontSize(size: number) {
   persist();
 }
 
+function setViewMode(mode: ViewMode) {
+  if (mode === settings.viewMode) return;
+  const before = settings.viewMode;
+  settings.viewMode = mode;
+  closeFind();
+  applyViewMode();
+  persist();
+  // Leaving the editor: show the buffer, edited or not.
+  if (doc && mode !== "source" && before !== "preview") renderPreview(editor.getText(), true);
+  if (mode !== "preview") requestAnimationFrame(() => editor.focus());
+}
+
 // ---------------------------------------------------------------- notices
 
 function showNotice(text: string | null) {
   els.notice.hidden = !text;
   els.notice.textContent = text ?? "";
+}
+
+function updateDirty() {
+  const dirty = isDirty();
+  els.dirtyDot.hidden = !dirty;
+  const name = currentFile ? basename(currentFile) : root ? basename(root) : "";
+  document.title = `${dirty ? "• " : ""}${name ? `${name} · ` : ""}Universal Markdown`;
 }
 
 function showWelcome() {
@@ -163,18 +255,60 @@ function showWelcome() {
   }
   els.article.append(box);
   els.toc.replaceChildren();
+  editor.setText("");
+  editor.setReadOnly(true);
   renderBreadcrumb();
+  updateDirty();
+}
+
+// ---------------------------------------------------------------- unsaved changes
+
+/** Asks what to do with unsaved changes. Returns false when the user cancels. */
+async function confirmDiscard(): Promise<boolean> {
+  if (!isDirty() || !currentFile) return true;
+  const answer = await message(t.unsavedQuestion.replace("{name}", basename(currentFile)), {
+    title: t.unsavedTitle,
+    kind: "warning",
+    buttons: { yes: t.save, no: t.discard, cancel: t.cancel },
+  });
+  if (answer === "Yes" || answer === t.save) return save();
+  if (answer === "No" || answer === t.discard) {
+    if (doc) editor.setText(doc.text);
+    updateDirty();
+    return true;
+  }
+  return false;
+}
+
+async function save(): Promise<boolean> {
+  if (!currentFile || !doc) return false;
+  const text = editor.getText();
+  try {
+    const mtime = await api.writeDoc(currentFile, { ...doc, text });
+    doc = { ...doc, text, mtime };
+    conflictPending = false;
+    els.conflict.hidden = true;
+    showNotice(null);
+    updateDirty();
+    if (settings.viewMode === "source") renderedText = null;
+    return true;
+  } catch (e) {
+    showNotice(`${t.saveError} ${e}`);
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------- folder & files
 
 async function openPath(path: string) {
+  if (!(await confirmDiscard())) return;
   try {
     const result = await api.openPath(path);
     if (result.root !== root) {
       root = result.root;
       currentFile = null;
-      currentText = null;
+      doc = null;
+      renderedText = null;
       els.filter.value = "";
       sidebar.setFilter("");
       settings.lastRoot = root;
@@ -182,7 +316,6 @@ async function openPath(path: string) {
     }
     els.rootName.textContent = basename(root!);
     els.rootName.title = root!;
-    document.title = `${basename(root!)} · Universal Markdown`;
     await refreshTree();
     if (result.file) await openFile(result.file);
     else if (!currentFile) {
@@ -204,47 +337,78 @@ async function refreshTree() {
 }
 
 async function openFile(path: string, fragment = "") {
-  let text: string;
+  const sameFile = path === currentFile;
+  if (!sameFile && !(await confirmDiscard())) {
+    sidebar.setActive(currentFile);
+    return;
+  }
+  let loaded: Doc;
   try {
-    text = await api.readText(path);
+    loaded = await api.readDoc(path);
   } catch (e) {
     console.error(e);
     showNotice(`${t.readError} ${e}`);
     return;
   }
-  const sameFile = path === currentFile;
   currentFile = path;
+  doc = loaded;
+  conflictPending = false;
+  els.conflict.hidden = true;
   showNotice(null);
-  renderDocument(text, sameFile);
+  closeFind();
+  editor.setReadOnly(false);
+  editor.setText(loaded.text, sameFile);
+  renderPreview(loaded.text, sameFile);
   sidebar.setActive(path);
+  updateDirty();
   settings.lastFile = path;
   persist();
   if (fragment) scrollToId(fragment);
   else if (!sameFile) els.scroller.scrollTop = 0;
 }
 
-/** Re-reads the open file after a change on disk, keeping the scroll position. */
+/** Handles a change on disk to the open file. */
 async function reloadCurrent() {
-  if (!currentFile) return;
+  if (!currentFile || !doc) return;
   const path = currentFile;
+  let disk: Doc;
   try {
-    const text = await api.readText(path);
-    if (path !== currentFile) return;
-    showNotice(null);
-    if (text !== currentText) renderDocument(text, true);
+    disk = await api.readDoc(path);
   } catch {
     if (path === currentFile) showNotice(t.fileDeleted);
+    return;
   }
+  if (path !== currentFile || !doc) return;
+  showNotice(null);
+  if (disk.text === doc.text) {
+    doc = { ...doc, mtime: disk.mtime };
+    return;
+  }
+  if (isDirty()) {
+    // Never overwrite the user's edits: let them choose.
+    if (disk.text === editor.getText()) {
+      doc = disk;
+      updateDirty();
+    } else {
+      conflictPending = true;
+      els.conflict.hidden = false;
+    }
+    return;
+  }
+  doc = disk;
+  editor.setText(disk.text, true);
+  renderPreview(disk.text, true);
 }
 
-function renderDocument(text: string, keepScroll: boolean) {
+function renderPreview(text: string, keepScroll: boolean) {
+  if (text === renderedText && keepScroll) return;
   const seq = ++renderSeq;
   const scrollTop = els.scroller.scrollTop;
-  currentText = text;
+  renderedText = text;
   const path = currentFile!;
   const dir = dirname(path);
-  let html: string;
   let toc: TocEntry[] = [];
+  const findQuery = els.findbar.hidden ? "" : els.findInput.value;
   if (isMarkdownPath(path)) {
     const r = renderMarkdown(text, {
       frontMatter: settings.showFrontMatter ? "box" : "hidden",
@@ -252,20 +416,19 @@ function renderDocument(text: string, keepScroll: boolean) {
       remoteImageLabel: t.remoteImage,
       resolveImage: (src) => (hasScheme(src) ? null : convertFileSrc(resolveRef(dir, root ?? dir, src))),
     });
-    html = r.html;
     toc = r.toc;
     els.article.classList.remove("plain");
+    els.article.innerHTML = r.html;
   } else {
     // Other text files are shown verbatim.
     const pre = document.createElement("pre");
     pre.textContent = text;
-    html = pre.outerHTML;
     els.article.classList.add("plain");
+    els.article.replaceChildren(pre);
   }
-  els.article.innerHTML = html;
   renderToc(toc);
   renderBreadcrumb();
-  document.title = `${basename(path)} · Universal Markdown`;
+  if (findQuery) runFind();
 
   if (settings.followEnd) {
     els.scroller.scrollTop = els.scroller.scrollHeight;
@@ -348,6 +511,48 @@ async function pickFile() {
   if (typeof picked === "string") await openPath(picked);
 }
 
+// ---------------------------------------------------------------- find
+
+function openFind() {
+  if (settings.viewMode === "source") {
+    editor.openSearch();
+    return;
+  }
+  els.findbar.hidden = false;
+  els.findInput.select();
+  els.findInput.focus();
+  if (els.findInput.value) runFind();
+}
+
+function runFind() {
+  const n = finder.search(els.findInput.value);
+  els.findCount.textContent = els.findInput.value ? (n ? `${finder.current + 1} / ${n}` : t.noResults) : "";
+}
+
+function stepFind(dir: 1 | -1) {
+  if (dir === 1) finder.next();
+  else finder.previous();
+  if (finder.count) els.findCount.textContent = `${finder.current + 1} / ${finder.count}`;
+}
+
+function closeFind() {
+  if (els.findbar.hidden) return;
+  finder.clear();
+  els.findbar.hidden = true;
+  els.findCount.textContent = "";
+}
+
+els.findInput.addEventListener("input", runFind);
+els.findInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    stepFind(e.shiftKey ? -1 : 1);
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    closeFind();
+  }
+});
+
 // ---------------------------------------------------------------- links in documents
 
 els.article.addEventListener("click", (e) => {
@@ -399,7 +604,7 @@ const actions: Record<string, () => void> = {
   },
   toc: () => {
     settings.tocOpen = !settings.tocOpen;
-    applyAppearance();
+    applyViewMode();
     persist();
   },
   "follow-end": () => {
@@ -417,6 +622,26 @@ const actions: Record<string, () => void> = {
   settings: () => {
     els.settings.hidden = !els.settings.hidden;
     if (!els.settings.hidden) els.settings.querySelector<HTMLElement>("input")?.focus();
+  },
+  "view-preview": () => setViewMode("preview"),
+  "view-source": () => setViewMode("source"),
+  "view-split": () => setViewMode(settings.viewMode === "split" ? "preview" : "split"),
+  "toggle-source": () => setViewMode(settings.viewMode === "preview" ? "source" : "preview"),
+  save: () => void save(),
+  find: () => openFind(),
+  "find-next": () => stepFind(1),
+  "find-prev": () => stepFind(-1),
+  "find-close": () => closeFind(),
+  "conflict-reload": () => {
+    if (doc) editor.setText(doc.text);
+    conflictPending = false;
+    els.conflict.hidden = true;
+    void openFile(currentFile!);
+  },
+  "conflict-keep": () => {
+    // The next save overwrites the disk version.
+    conflictPending = false;
+    els.conflict.hidden = true;
   },
 };
 
@@ -439,7 +664,11 @@ els.settings.addEventListener("change", (e) => {
   applyAppearance();
   persist();
   if (key === "showAllText" || key === "showHidden") void refreshTree();
-  if (key === "showFrontMatter" && currentText !== null) renderDocument(currentText, true);
+  if (key === "showFrontMatter" && renderedText !== null) {
+    const text = renderedText;
+    renderedText = null;
+    renderPreview(text, true);
+  }
 });
 
 els.filter.addEventListener("input", () => sidebar.setFilter(els.filter.value));
@@ -453,48 +682,75 @@ els.filter.addEventListener("keydown", (e) => {
   }
 });
 
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !els.settings.hidden) {
-    els.settings.hidden = true;
-    return;
-  }
-  const mod = isMac ? e.metaKey : e.ctrlKey;
-  if (!mod || e.altKey) return;
-  const handled = (() => {
-    switch (e.key) {
-      case "o":
-      case "O":
-        if (e.shiftKey) actions["open-file"]();
-        else actions["open-folder"]();
-        return true;
-      case "\\":
-        actions["toggle-sidebar"]();
-        return true;
-      case "+":
-      case "=":
-        setFontSize(settings.fontSize + 1);
-        return true;
-      case "-":
-        setFontSize(settings.fontSize - 1);
-        return true;
-      case "0":
-        setFontSize(16);
-        return true;
-      case "[":
-        void openNeighbour(-1);
-        return true;
-      case "]":
-        void openNeighbour(1);
-        return true;
-      case ",":
-        actions.settings();
-        return true;
-      default:
-        return false;
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key === "Escape" && !els.settings.hidden) {
+      els.settings.hidden = true;
+      return;
     }
-  })();
-  if (handled) e.preventDefault();
-});
+    const mod = isMac ? e.metaKey : e.ctrlKey;
+    if (!mod) return;
+    if (e.altKey) {
+      // Ctrl/⌘+Alt+U (by key code: Alt changes e.key on macOS). Ctrl+Shift+U is taken by GTK input methods.
+      if (e.code === "KeyU") {
+        e.preventDefault();
+        e.stopPropagation();
+        actions["view-split"]();
+      }
+      return;
+    }
+    const inEditor = els.editorPane.contains(document.activeElement);
+    const handled = (() => {
+      switch (e.key.toLowerCase()) {
+        case "o":
+          if (e.shiftKey) actions["open-file"]();
+          else actions["open-folder"]();
+          return true;
+        case "u":
+          actions["toggle-source"]();
+          return true;
+        case "s":
+          actions.save();
+          return true;
+        case "f":
+          // In the editor, CodeMirror's own search panel handles it.
+          if (inEditor) return false;
+          actions.find();
+          return true;
+        case "\\":
+          actions["toggle-sidebar"]();
+          return true;
+        case "+":
+        case "=":
+          setFontSize(settings.fontSize + 1);
+          return true;
+        case "-":
+          setFontSize(settings.fontSize - 1);
+          return true;
+        case "0":
+          setFontSize(16);
+          return true;
+        case "[":
+          void openNeighbour(-1);
+          return true;
+        case "]":
+          void openNeighbour(1);
+          return true;
+        case ",":
+          actions.settings();
+          return true;
+        default:
+          return false;
+      }
+    })();
+    if (handled) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },
+  true,
+);
 
 // Sidebar resizing.
 els.resizer.addEventListener("pointerdown", (e) => {
@@ -519,9 +775,13 @@ async function start() {
   settings = await api.loadSettings().catch(() => ({ ...DEFAULT_SETTINGS }));
   applyAppearance();
 
-  await getCurrentWebviewWindow().listen<FsChange>("fs-change", (event) => {
+  const win = getCurrentWebviewWindow();
+  await win.listen<FsChange>("fs-change", (event) => {
     if (event.payload.structural) void refreshTree();
-    void reloadCurrent();
+    if (!conflictPending) void reloadCurrent();
+  });
+  await win.onCloseRequested(async (event) => {
+    if (!(await confirmDiscard())) event.preventDefault();
   });
   await listen<string>("menu", (event) => actions[event.payload]?.());
   await getCurrentWebview().onDragDropEvent((event) => {
@@ -537,7 +797,9 @@ async function start() {
   } else if (settings.lastRoot) {
     const lastFile = settings.lastFile;
     await openPath(settings.lastRoot);
-    if (lastFile && root && lastFile.startsWith(root)) await openFile(lastFile).catch(() => undefined);
+    if (lastFile && root && lastFile.startsWith(root) && lastFile !== currentFile) {
+      await openFile(lastFile).catch(() => undefined);
+    }
   }
   if (!currentFile) showWelcome();
 }
