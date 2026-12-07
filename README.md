@@ -4,6 +4,8 @@ Un lecteur Markdown de bureau pour macOS, Windows et Linux : ouvrez un dossier, 
 
 *A desktop Markdown reader for macOS, Windows and Linux. Open a folder, click a file, read it rendered, with live reload.*
 
+**Site web : [universal-markdown.ritooon.xyz](https://universal-markdown.ritooon.xyz)** · [Télécharger](https://universal-markdown.ritooon.xyz/#telecharger)
+
 ## Fonctions
 
 - Arborescence du dossier ouvert (fichiers `.md`, `.markdown`, `.mdx`), filtre par nom, navigation au clavier.
