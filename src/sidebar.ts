@@ -10,6 +10,8 @@ export class Sidebar {
   private tree: TreeNode | null = null;
   private expanded = new Set<string>();
   private active: string | null = null;
+  /** Last item the user clicked or moved to with the keyboard (file or folder). */
+  private selected: { path: string; isDir: boolean } | null = null;
   private filter = "";
   private files: TreeNode[] = [];
 
@@ -25,6 +27,7 @@ export class Sidebar {
       e.preventDefault();
       const el = (e.target as HTMLElement).closest<HTMLElement>(".tree-item");
       el?.focus();
+      if (el) this.select(el);
       this.onContextMenu(el?.dataset.path ?? null, el?.classList.contains("dir") ?? true, e);
     });
     list.addEventListener("keydown", (e) => this.handleKey(e));
@@ -56,8 +59,22 @@ export class Sidebar {
     this.render();
   }
 
+  /**
+   * Folder where "new file" creates: the selected folder, else the folder of
+   * the selected file, else the folder of the open file, else the root.
+   */
+  targetFolder(dirnameOf: (p: string) => string): string | null {
+    if (!this.tree) return null;
+    if (this.selected && this.nodeFor(this.selected.path)) {
+      return this.selected.isDir ? this.selected.path : dirnameOf(this.selected.path);
+    }
+    if (this.active && this.active.startsWith(this.tree.path)) return dirnameOf(this.active);
+    return this.tree.path;
+  }
+
   setActive(path: string | null) {
     this.active = path;
+    if (path) this.selected = { path, isDir: false };
     if (path) this.revealAncestors(path);
     this.render();
     this.list.querySelector<HTMLElement>(".active")?.scrollIntoView({ block: "nearest" });
@@ -119,6 +136,7 @@ export class Sidebar {
       el.setAttribute("aria-expanded", String(open));
       if (open) el.classList.add("open");
     }
+    if (this.selected?.path === node.path) el.classList.add("selected");
     if (node.path === this.active) {
       el.classList.add("active");
       el.setAttribute("aria-selected", "true");
@@ -147,8 +165,15 @@ export class Sidebar {
     return this.tree ? find(this.tree) : undefined;
   }
 
+  private select(el: HTMLElement) {
+    this.selected = { path: el.dataset.path!, isDir: el.classList.contains("dir") };
+    for (const other of this.list.querySelectorAll(".tree-item.selected")) other.classList.remove("selected");
+    el.classList.add("selected");
+  }
+
   private activate(el: HTMLElement) {
     const path = el.dataset.path!;
+    this.select(el);
     if (el.classList.contains("dir")) {
       if (this.expanded.has(path)) this.expanded.delete(path);
       else this.expanded.add(path);
@@ -181,7 +206,12 @@ export class Sidebar {
     const items = [...this.list.querySelectorAll<HTMLElement>(".tree-item")];
     const current = document.activeElement as HTMLElement | null;
     const i = current ? items.indexOf(current) : -1;
-    const move = (j: number) => items[Math.max(0, Math.min(items.length - 1, j))]?.focus();
+    const move = (j: number) => {
+      const el = items[Math.max(0, Math.min(items.length - 1, j))];
+      if (!el) return;
+      el.focus();
+      this.select(el);
+    };
     switch (e.key) {
       case "ArrowDown":
         move(i + 1);

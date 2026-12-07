@@ -720,3 +720,7 @@ mark.find-hit.current {
 .shortcut.favorite .icon svg {
   fill: currentColor;
 }
+
+.tree-item.selected:not(.active) {
+  box-shadow: inset 0 0 0 1px var(--chrome-border);
+}

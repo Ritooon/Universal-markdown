@@ -36,6 +36,7 @@ app.innerHTML = `
     <div class="sidebar-head">
       <button class="icon-btn" data-action="open-folder" title="${t.openFolder} (${MOD}O)">${icons.folder}</button>
       <span class="root-name"></span>
+      <button class="icon-btn" data-action="new-file" title="${t.newFileHere} (${isMac ? "⌥⌘" : "Ctrl+Alt+"}N)" hidden>${icons.newFile}</button>
       <button class="icon-btn" data-action="pin-root" title="${t.pinFolder}" aria-pressed="false" hidden>${icons.pin}</button>
     </div>
     <div class="shortcuts"></div>
@@ -132,6 +133,7 @@ const els = {
   sidebar: $("aside.sidebar"),
   rootName: $(".root-name"),
   pinRoot: $("[data-action=pin-root]"),
+  newFileBtn: $("[data-action=new-file]"),
   shortcuts: $(".shortcuts"),
   star: $(".star"),
   filter: $<HTMLInputElement>(".filter"),
@@ -338,6 +340,7 @@ async function renderShortcuts() {
   els.star.title = `${fav ? t.removeFavorite : t.addFavorite} (${MOD}D)`;
   const pinned = !!root && settings.pinnedFolders.includes(root);
   els.pinRoot.hidden = !root;
+  els.newFileBtn.hidden = !root;
   els.pinRoot.setAttribute("aria-pressed", String(pinned));
   els.pinRoot.title = pinned ? t.unpinFolder : t.pinFolder;
 
@@ -947,6 +950,10 @@ const actions: Record<string, () => void> = {
   "find-prev": () => stepFind(-1),
   "find-close": () => closeFind(),
   "toggle-favorite": () => toggleFavorite(),
+  "new-file": () => {
+    const dir = sidebar.targetFolder(dirname);
+    if (dir) void newFile(dir);
+  },
   "pin-root": () => togglePin(),
   "conflict-reload": () => {
     if (doc) editor.setText(doc.text);
@@ -1003,6 +1010,13 @@ document.addEventListener(
     }
     const mod = isMac ? e.metaKey : e.ctrlKey;
     if (!mod) return;
+    if (e.altKey && e.code === "KeyN") {
+      // Ctrl/⌘+N is kept for "new window" (v1.0), as in the spec.
+      e.preventDefault();
+      e.stopPropagation();
+      actions["new-file"]();
+      return;
+    }
     if (e.altKey) {
       // Ctrl/⌘+Alt+U (by key code: Alt changes e.key on macOS). Ctrl+Shift+U is taken by GTK input methods.
       if (e.code === "KeyU") {
