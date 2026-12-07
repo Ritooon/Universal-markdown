@@ -20,6 +20,21 @@ Un lecteur Markdown de bureau pour macOS, Windows et Linux : ouvrez un dossier, 
 - Recherche dans le document, en aperçu comme en source (sans tenir compte des accents en aperçu).
 - HTML assaini, images distantes bloquées par défaut, accès disque limité aux dossiers ouverts, aucun appel réseau.
 
+## Installation
+
+Téléchargez l'installeur de votre système dans les [Releases](https://github.com/Ritooon/Universal-markdown/releases) :
+
+| Système | Fichier |
+| --- | --- |
+| macOS (Apple Silicon et Intel) | `.dmg` |
+| Windows 10/11 | `.msi` ou `-setup.exe` |
+| Linux | `.AppImage` (toutes distributions), `.deb` (Debian, Ubuntu), `.rpm` (Fedora) |
+
+Les installeurs ne sont pas encore signés :
+- **macOS** : au premier lancement, clic droit sur l'app puis « Ouvrir », ou Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ». Si macOS dit que l'app est « endommagée », lancez `xattr -dr com.apple.quarantine "/Applications/Universal Markdown.app"`.
+- **Windows** : SmartScreen affiche « Windows a protégé votre ordinateur » : « Informations complémentaires » puis « Exécuter quand même ».
+- **Linux** : `chmod +x Universal*.AppImage` puis lancez-le, ou `sudo apt install ./universal-markdown_*.deb`.
+
 ## Raccourcis
 
 | Action | macOS | Windows / Linux |
@@ -48,6 +63,7 @@ npm run tauri dev      # lance l'app en mode développement
 npm test               # tests du rendu Markdown
 cargo test --manifest-path src-tauri/Cargo.toml   # tests Rust
 npm run tauri build    # installeurs pour l'OS courant
+# Publier une version : poussez un tag vX.Y.Z, le workflow Release crée la release GitHub avec les installeurs des trois OS.
 ```
 
 Organisation : `src/` contient l'interface (TypeScript, markdown-it, DOMPurify, CodeMirror, Shiki, Mermaid, KaTeX) et `src-tauri/` le cœur Rust (accès aux fichiers, surveillance du disque, réglages). L'interface n'accède jamais au disque directement : elle passe par des commandes Rust limitées aux dossiers ouverts par l'utilisateur.
