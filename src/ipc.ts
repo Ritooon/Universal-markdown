@@ -19,6 +19,19 @@ export interface FsChange {
   structural: boolean;
 }
 
+export type TextEncoding = "utf8" | "utf8-bom" | "utf16le" | "utf16be" | "windows1252";
+export type LineEnding = "lf" | "crlf";
+
+/** A decoded file; `text` always uses "\n" line endings. */
+export interface Doc {
+  text: string;
+  encoding: TextEncoding;
+  lineEnding: LineEnding;
+  mtime: number;
+}
+
+export type ViewMode = "preview" | "source" | "split";
+
 export type ThemeMode = "system" | "light" | "dark";
 export type ContentWidth = "narrow" | "medium" | "wide" | "full";
 
@@ -35,6 +48,8 @@ export interface Settings {
   followEnd: boolean;
   tocOpen: boolean;
   theme: ThemeMode;
+  viewMode: ViewMode;
+  lineNumbers: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -48,13 +63,17 @@ export const DEFAULT_SETTINGS: Settings = {
   followEnd: false,
   tocOpen: false,
   theme: "system",
+  viewMode: "preview",
+  lineNumbers: true,
 };
 
 export const api = {
   openPath: (path: string) => invoke<OpenResult>("open_path", { path }),
   listTree: (root: string, showAllText: boolean, showHidden: boolean) =>
     invoke<TreeNode>("list_tree", { root, showAllText, showHidden }),
-  readText: (path: string) => invoke<string>("read_text", { path }),
+  readDoc: (path: string) => invoke<Doc>("read_doc", { path }),
+  writeDoc: (path: string, doc: Omit<Doc, "mtime">) =>
+    invoke<number>("write_doc", { path, text: doc.text, encoding: doc.encoding, lineEnding: doc.lineEnding }),
   pathExists: (path: string) => invoke<boolean>("path_exists", { path }),
   launchPath: () => invoke<string | null>("launch_path"),
   loadSettings: async (): Promise<Settings> => ({

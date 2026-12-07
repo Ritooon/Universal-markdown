@@ -10,4 +10,10 @@ export const icons = {
   follow: svg('<path d="M8 2.5v9M4 8l4 4 4-4M3 14h10"/>'),
   theme: svg('<circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 0 0 11z" fill="currentColor"/>'),
   settings: svg('<path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"/><circle cx="10.5" cy="4.5" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/>'),
+  preview: svg('<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>'),
+  source: svg('<path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/>'),
+  split: svg('<rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M8 2.5v11"/>'),
+  up: svg('<path d="M4 10l4-4 4 4"/>'),
+  down: svg('<path d="M4 6l4 4 4-4"/>'),
+  close: svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
 };

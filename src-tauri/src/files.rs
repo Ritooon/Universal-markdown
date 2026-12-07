@@ -1,7 +1,6 @@
 //! Access control and text reading. The webview only reaches the disk
 //! through these helpers, limited to the folders the user opened.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -32,23 +31,10 @@ pub fn canonicalize(path: &Path) -> Result<PathBuf, String> {
     dunce::canonicalize(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Upper bound for a document read into the webview.
-pub const MAX_READ_BYTES: u64 = 32 * 1024 * 1024;
-
-/// Reads a text file as UTF-8 (a BOM is dropped, invalid bytes are replaced).
-pub fn read_text(path: &Path) -> Result<String, String> {
-    let meta = fs::metadata(path).map_err(|e| e.to_string())?;
-    if meta.len() > MAX_READ_BYTES {
-        return Err(format!("Fichier trop volumineux ({} octets)", meta.len()));
-    }
-    let bytes = fs::read(path).map_err(|e| e.to_string())?;
-    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
-    Ok(String::from_utf8_lossy(bytes).into_owned())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn rejects_paths_outside_roots() {
@@ -62,13 +48,5 @@ mod tests {
         assert!(roots.check(b.path().join("out.md").to_str().unwrap()).is_err());
         let escape = a.path().join("..").join(b.path().file_name().unwrap()).join("out.md");
         assert!(roots.check(escape.to_str().unwrap()).is_err());
-    }
-
-    #[test]
-    fn strips_bom() {
-        let a = tempfile::tempdir().unwrap();
-        let p = a.path().join("bom.md");
-        fs::write(&p, b"\xEF\xBB\xBF# Titre").unwrap();
-        assert_eq!(read_text(&p).unwrap(), "# Titre");
     }
 }
