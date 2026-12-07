@@ -1,5 +1,6 @@
 pub mod doc;
 pub mod files;
+pub mod fsops;
 pub mod settings;
 pub mod tree;
 pub mod watcher;
@@ -89,6 +90,63 @@ fn launch_path() -> Option<String> {
         .find(|a| !a.starts_with('-') && Path::new(a).exists())
 }
 
+fn path_string(p: std::path::PathBuf) -> String {
+    p.to_string_lossy().into_owned()
+}
+
+#[tauri::command]
+async fn create_file(roots: State<'_, Roots>, dir: String, name: String) -> Result<String, String> {
+    let dir = roots.check(&dir)?;
+    fsops::create_file(&dir, &name).map(path_string)
+}
+
+#[tauri::command]
+async fn create_dir(roots: State<'_, Roots>, parent: String, name: String) -> Result<String, String> {
+    let parent = roots.check(&parent)?;
+    fsops::create_dir(&parent, &name).map(path_string)
+}
+
+#[tauri::command]
+async fn rename_path(roots: State<'_, Roots>, path: String, new_name: String) -> Result<String, String> {
+    let path = roots.check(&path)?;
+    if roots.is_root(&path) {
+        return Err("Le dossier ouvert ne peut pas être renommé ici".into());
+    }
+    fsops::rename(&path, &new_name).map(path_string)
+}
+
+#[tauri::command]
+async fn trash_path(roots: State<'_, Roots>, path: String) -> Result<(), String> {
+    let path = roots.check(&path)?;
+    if roots.is_root(&path) {
+        return Err("Le dossier ouvert ne peut pas être supprimé ici".into());
+    }
+    fsops::move_to_trash(&path)
+}
+
+/// Opens a file with the application the OS associates with it.
+#[tauri::command]
+async fn open_default(app: AppHandle, roots: State<'_, Roots>, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = roots.check(&path)?;
+    app.opener()
+        .open_path(path_string(path), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn reveal(app: AppHandle, roots: State<'_, Roots>, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = roots.check(&path)?;
+    app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
+}
+
+/// Which of these paths still exist (favorites and pinned folders are greyed out otherwise).
+#[tauri::command]
+async fn paths_exist(paths: Vec<String>) -> Vec<bool> {
+    paths.iter().map(|p| Path::new(p).exists()).collect()
+}
+
 #[tauri::command]
 fn load_settings(app: AppHandle) -> serde_json::Value {
     settings::load(&app)
@@ -129,6 +187,13 @@ pub fn run() {
             read_doc,
             write_doc,
             path_exists,
+            paths_exist,
+            create_file,
+            create_dir,
+            rename_path,
+            trash_path,
+            open_default,
+            reveal,
             launch_path,
             load_settings,
             save_settings

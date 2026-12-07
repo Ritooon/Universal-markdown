@@ -54,7 +54,8 @@ pub fn is_ignored_dir(name: &str, show_hidden: bool) -> bool {
     IGNORED_DIRS.contains(&name) || (!show_hidden && name.starts_with('.'))
 }
 
-/// Walks `root` and returns its tree. Directories with no listed file are pruned.
+/// Walks `root` and returns its tree. Directories with no listed file are
+/// pruned, except empty ones (so a folder just created in the app shows up).
 pub fn build_tree(root: &Path, opts: TreeOptions) -> TreeNode {
     let name = root
         .file_name()
@@ -89,7 +90,8 @@ fn walk(dir: &Path, opts: TreeOptions, depth: usize) -> Vec<TreeNode> {
                 continue;
             }
             let children = walk(&path, opts, depth + 1);
-            if !children.is_empty() {
+            let empty = || fs::read_dir(&path).map(|mut d| d.next().is_none()).unwrap_or(false);
+            if !children.is_empty() || empty() {
                 dirs.push(TreeNode {
                     name,
                     path: path.to_string_lossy().into_owned(),
@@ -140,15 +142,16 @@ mod tests {
         touch(&r.join("node_modules/pkg/README.md"));
         touch(&r.join(".git/x.md"));
         touch(&r.join(".hidden/y.md"));
+        fs::create_dir(r.join("new")).unwrap();
 
         let tree = build_tree(r, OPTS);
         let names: Vec<_> = tree.children.iter().map(|c| c.name.as_str()).collect();
-        assert_eq!(names, vec!["docs", "b.MARKDOWN", "README.md"]);
+        assert_eq!(names, vec!["docs", "new", "b.MARKDOWN", "README.md"]);
         assert_eq!(tree.children[0].children[0].name, "a.mdx");
 
         let all = build_tree(r, TreeOptions { show_all_text: true, show_hidden: true });
         let names: Vec<_> = all.children.iter().map(|c| c.name.as_str()).collect();
-        assert_eq!(names, vec![".hidden", "docs", "b.MARKDOWN", "notes.txt", "README.md"]);
+        assert_eq!(names, vec![".hidden", "docs", "new", "b.MARKDOWN", "notes.txt", "README.md"]);
     }
 
     #[test]
