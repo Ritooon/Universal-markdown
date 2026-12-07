@@ -479,6 +479,49 @@ img.remote-blocked {
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-host {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.format-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--chrome-border);
+  background: var(--chrome-bg);
+}
+
+.format-bar .icon-btn {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+.fmt-sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: var(--chrome-border);
+}
+
+.fmt-heading {
+  padding: 3px 4px;
+  border: 1px solid var(--chrome-border);
+  border-radius: 6px;
+  background: var(--doc-bg);
+  color: inherit;
+  font: inherit;
 }
 
 #app[data-view="split"] .editor-pane {

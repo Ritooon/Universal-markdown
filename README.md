@@ -16,6 +16,7 @@ Un lecteur Markdown de bureau pour macOS, Windows et Linux : ouvrez un dossier, 
 - Favoris (étoile, `Ctrl/⌘+D`) et dossiers épinglés en tête de barre latérale, grisés si le fichier a disparu ; stockés dans les réglages de l'app, jamais dans vos dossiers.
 - Bouton « nouveau fichier » en haut de la barre latérale (`Ctrl/⌘+Alt+N`) : crée dans le dossier sélectionné, ou dans celui du fichier sélectionné.
 - Clic droit dans l'arborescence : nouveau fichier ou dossier, renommer, mettre à la corbeille, afficher dans le gestionnaire de fichiers, ouvrir dans l'éditeur par défaut, copier le chemin.
+- Barre de mise en forme dans l'éditeur : titres, gras, italique, barré, code, lien, image, listes (puces, numérotée, tâches), citation, bloc de code, tableau, séparateur. Un second clic retire la mise en forme.
 - Recherche dans le document, en aperçu comme en source (sans tenir compte des accents en aperçu).
 - HTML assaini, images distantes bloquées par défaut, accès disque limité aux dossiers ouverts, aucun appel réseau.
 
@@ -27,6 +28,7 @@ Un lecteur Markdown de bureau pour macOS, Windows et Linux : ouvrez un dossier, 
 | Ouvrir un fichier | `⇧⌘O` | `Ctrl+Shift+O` |
 | Basculer aperçu / source | `⌘U` | `Ctrl+U` |
 | Côte à côte | `⌥⌘U` | `Ctrl+Alt+U` |
+| Gras / italique / lien (éditeur) | `⌘B` `⌘I` `⌘K` | `Ctrl+B` `Ctrl+I` `Ctrl+K` |
 | Rechercher | `⌘F` | `Ctrl+F` |
 | Enregistrer | `⌘S` | `Ctrl+S` |
 | Nouveau fichier dans le dossier sélectionné | `⌥⌘N` | `Ctrl+Alt+N` |
