@@ -1,6 +1,6 @@
 [package]
 name = "universal-markdown"
-version = "0.1.0"
+version = "1.0.0"
 description = "Lecteur Markdown de bureau pour macOS, Windows et Linux"
 authors = ["Universal Markdown contributors"]
 license = "MIT"
